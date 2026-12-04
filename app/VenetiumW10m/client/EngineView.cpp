@@ -688,7 +688,9 @@ void EngineView::OnCompositionCompleted(
   }
   if (typing_) {
     if (canceled) {
-      if (Api().input_composition) Api().input_composition(L"", 0);
+      if (Api().input_composition) {
+        Api().input_composition(reinterpret_cast<const uint16_t*>(L""), 0);
+      }
     } else {
       // Commit what became of the composition. The engine clears the
       // composition as it commits (VwInputMethod::CommitText). The args say
@@ -775,7 +777,7 @@ void EngineView::ResetMirror() {
 
 void EngineView::OnKeyDown(KeyEventArgs const& args) {
   if (!typing_) return;
-  const int32_t code = static_cast<int32_t>(args.Key());
+  const int32_t code = static_cast<int32_t>(args.VirtualKey());
   const uint32_t modifiers = HeldModifiers();
   // A keyboard's shortcuts (Ctrl+A, C, V, X, Z; Ctrl+L, T, W...) make no
   // text: with Ctrl or Alt held, a letter or a digit goes to the engine as
@@ -987,7 +989,9 @@ void EngineView::EndTyping(bool hide) {
   const bool wasTyping = typing_;
   typing_ = false;
   composing_ = false;
-  if (wasTyping && Api().input_composition) Api().input_composition(L"", 0);
+  if (wasTyping && Api().input_composition) {
+    Api().input_composition(reinterpret_cast<const uint16_t*>(L""), 0);
+  }
   DropFocus();
   if (wasTyping && Api().set_keyboard_inset) Api().set_keyboard_inset(0);
   if (hide) {
