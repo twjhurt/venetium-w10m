@@ -21,6 +21,9 @@ using namespace winrt::Windows::UI::Xaml::Controls;
 using namespace winrt::Windows::UI::Xaml::Input;
 using namespace winrt::Windows::UI::Xaml::Media;
 using namespace winrt::Windows::UI::Xaml::Media::Imaging;
+// The keyboard's edit context. Microsoft's custom edit control sample and
+// megler-w10m's shell type through the same.
+using namespace winrt::Windows::UI::Text::Core;
 
 namespace venetium_w10m::client {
 
@@ -65,7 +68,6 @@ EngineView::EngineView(double rawPerView) : rawPerView_(rawPerView) {
       255, 255, 255, 255)));
 
   WireKeyboard();
-  root_.Children().Append(sink_);
 
   // The engine's own swap chain when it presents, the bitmap otherwise.
   panel_ = SwapChainPanel();
@@ -348,6 +350,16 @@ void EngineView::OnMouse(PointerPoint const& point, int32_t state, int32_t x,
 void EngineView::OnPointer(PointerRoutedEventArgs const& args, int32_t state) {
   auto pointer = args.Pointer();
   auto point = args.GetCurrentPoint(input_);
+  // Where the user last touched, for the keyboard's candidates: a field is
+  // tapped to be typed into (megler-w10m).
+  if (state == 0) {
+    try {
+      lastTouch_ =
+          root_.TransformToVisual(nullptr).TransformPoint(point.Position());
+      lastTouchKnown_ = true;
+    } catch (winrt::hresult_error const&) {
+    }
+  }
   int32_t x = 0, y = 0;
   if (!ToFrame(point.Position(), &x, &y)) return;
   const uint32_t id = pointer.PointerId();
@@ -444,6 +456,14 @@ static uint32_t HeldModifiers() {
   return modifiers;
 }
 
+// The two halves of a character outside the basic plane (U+10000 and up).
+static bool IsHighSurrogate(wchar_t c) {
+  return c >= 0xD800 && c <= 0xDBFF;
+}
+static bool IsLowSurrogate(wchar_t c) {
+  return c >= 0xDC00 && c <= 0xDFFF;
+}
+
 void EngineView::SendKey(int32_t vkey) {
   if (!Api().input_key) return;
   const uint32_t modifiers = HeldModifiers();
@@ -452,91 +472,29 @@ void EngineView::SendKey(int32_t vkey) {
 }
 
 void EngineView::WireKeyboard() {
-  // The phone's keyboard types into this and nothing else. It is the size of
-  // the page behind it (a one-pixel control is not somewhere the system lets
-  // anyone type) and invisible, because the field being typed into is drawn
-  // by the engine inside the picture.
-  sink_ = TextBox();
-  sink_.Opacity(0);
-  sink_.HorizontalAlignment(HorizontalAlignment::Stretch);
-  sink_.VerticalAlignment(VerticalAlignment::Stretch);
-  sink_.AcceptsReturn(false);
-  sink_.IsSpellCheckEnabled(false);
-  sink_.IsTextPredictionEnabled(false);
-  // Out of the Tab order, so nothing but the page's own request focuses it;
-  // a control that is not a tab stop cannot take focus at all, so it becomes
-  // one just for that (FollowTextInput).
-  sink_.IsTabStop(false);
+  MakeEditContext();
 
-  // Focus went elsewhere (the address bar, a dialog): the page no longer
-  // has the keyboard. The engine hears that the keyboard went, so the next
-  // tap on a field asks for it again.
-  sink_.LostFocus([this](IInspectable const&, RoutedEventArgs const&) {
-    sink_.IsTabStop(false);
-    if (!typing_) return;
-    typing_ = false;
-    if (Api().set_keyboard_inset) Api().set_keyboard_inset(0);
-  });
+  // Keys that make no text arrive as keys. Registered on the window: the
+  // edit context is no XAML control, so nothing else has the keydown. The
+  // rest arrives as the context's text (TextUpdating), never twice.
+  try {
+    CoreWindow::GetForCurrentThread().KeyDown(
+        [this](IInspectable const&, KeyEventArgs const& args) {
+          OnKeyDown(args);
+        });
+  } catch (winrt::hresult_error const&) {
+  }
 
-  // The on-screen keyboard edits the focused control through the text
-  // services; the only sign of a keystroke is that the control's text
-  // changed. What lands here goes to the engine and the sink is emptied, so
-  // the next change is a clean delta.
-  sink_.TextChanged([this](IInspectable const&, TextChangedEventArgs const&) {
-    if (clearing_) return;
-    auto typed = sink_.Text();
-    if (typed.empty()) return;
-    if (Api().input_text && typing_) {
-      Api().input_text(reinterpret_cast<const uint16_t*>(typed.c_str()),
-                       static_cast<int32_t>(typed.size()));
-    }
-    clearing_ = true;
-    sink_.Text(L"");
-    clearing_ = false;
-  });
-
-  // A paste is the engine's: Ctrl+V reaches it as a key (below) and it
-  // pastes from its own clipboard, which holds the phone's. The sink pasting
-  // as well put the text in twice.
-  sink_.Paste([](IInspectable const&, TextControlPasteEventArgs const& args) {
-    args.Handled(true);
-  });
-
-  // Keys that make no text arrive as keys; the rest arrive as the sink's
-  // text, never twice. Registered for handled events too: the TextBox marks
-  // its editing keys (Back, Delete, the arrows) handled before anyone else
-  // sees them.
-  sink_.AddHandler(
-      UIElement::KeyDownEvent(),
-      box_value(KeyEventHandler([this](IInspectable const&,
-                                       KeyRoutedEventArgs const& args) {
-        if (!typing_) return;
-        const int32_t code = static_cast<int32_t>(args.Key());
-        // A keyboard's shortcuts (Ctrl+A, C, V, X, Z; Ctrl+L, T, W...)
-        // make no text: with Ctrl or Alt held, a letter or a digit goes to
-        // the engine as a key.
-        if ((HeldModifiers() & (2 | 4)) &&
-            ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'))) {
-          SendKey(code);
-          args.Handled(true);
-          return;
-        }
-        switch (code) {
-          case 8:   // Back
-          case 9:   // Tab
-          case 13:  // Enter
-          case 27:  // Escape
-          case 33: case 34: case 35: case 36:  // PageUp, PageDown, End, Home
-          case 37: case 38: case 39: case 40:  // arrows
-          case 46:  // Delete
-            SendKey(code);
-            args.Handled(true);
-            break;
-          default:
-            break;
-        }
-      })),
-      true);
+  // A XAML control taking the keyboard (the address bar, a dialog) ends the
+  // page's typing: the engine hears that the keyboard went, so the next tap
+  // on a field asks for it again.
+  try {
+    FocusManager::GotFocus(
+        [this](IInspectable const&, FocusManagerGotFocusEventArgs const&) {
+          if (typing_) EndTyping(false);
+        });
+  } catch (winrt::hresult_error const&) {
+  }
 
   // The keyboard covers the bottom of the screen. The room keeps its size;
   // the engine is told how much is covered and insets the page, which
@@ -557,12 +515,360 @@ void EngineView::WireKeyboard() {
   });
 }
 
-bool EngineView::SinkFocused() const {
+// The keyboard types into a text-edit context (CoreTextEditContext), the
+// same way Microsoft's custom edit control sample and megler-w10m's shell
+// do. The context reports what a keyboard commits separately from what a
+// composing keyboard holds back for the user to confirm -- which is what
+// keeps a Chinese candidate from being typed for them (megler-w10m, issue 7).
+void EngineView::MakeEditContext() {
+  if (edit_) return;
   try {
-    auto focused = FocusManager::GetFocusedElement();
-    return focused && focused == sink_;
+    edit_ = CoreTextServicesManager::GetForCurrentView().CreateEditContext();
+    edit_.Name(L"Venetium's page field");
+    // The keyboard comes when the page asks for it, not whenever the context
+    // has the focus: FollowTextInput raises it with TryShow.
+    edit_.InputPaneDisplayPolicy(CoreTextInputPaneDisplayPolicy::Manual);
+
+    // The system asks for a piece of the context's text (a composing
+    // keyboard reads around its caret): what it typed so far.
+    edit_.TextRequested([this](IInspectable const&,
+                               CoreTextTextRequestedEventArgs const& e) {
+      auto request = e.Request();
+      const int32_t size = static_cast<int32_t>(contextText_.size());
+      const int32_t start =
+          std::clamp(request.Range().StartCaretPosition, 0, size);
+      const int32_t end =
+          std::clamp(request.Range().EndCaretPosition, start, size);
+      request.Text(hstring(contextText_.substr(
+          static_cast<size_t>(start), static_cast<size_t>(end - start))));
+    });
+    edit_.SelectionRequested([this](IInspectable const&,
+                                    CoreTextSelectionRequestedEventArgs const& e) {
+      // Both ends, as the keyboard last left them: a composing keyboard may
+      // select what it is converting.
+      const int32_t size = static_cast<int32_t>(contextText_.size());
+      CoreTextRange selection{};
+      selection.StartCaretPosition = std::clamp(editAnchor_, 0, size);
+      selection.EndCaretPosition = std::clamp(editCaret_, 0, size);
+      e.Request().Selection(selection);
+    });
+    // What the keyboard changed: a range of the context's text replaced.
+    edit_.TextUpdating([this](IInspectable const&,
+                              CoreTextTextUpdatingEventArgs const& e) {
+      OnTextUpdating(e);
+    });
+    edit_.SelectionUpdating([this](IInspectable const&,
+                                   CoreTextSelectionUpdatingEventArgs const& e) {
+      const int32_t size = static_cast<int32_t>(contextText_.size());
+      editAnchor_ = std::clamp(e.Selection().StartCaretPosition, 0, size);
+      editCaret_ = std::clamp(e.Selection().EndCaretPosition, editAnchor_, size);
+      e.Result(CoreTextSelectionUpdatingResult::Succeeded);
+    });
+    // How the keyboard would have what it composes shown, underlined: the
+    // engine's field shows composition text of its own.
+    edit_.FormatUpdating(
+        [](IInspectable const&, CoreTextFormatUpdatingEventArgs const& e) {
+          e.Result(CoreTextFormatUpdatingResult::Succeeded);
+        });
+    // Where the field is, for the keyboard's own windows (the candidates of a
+    // composing keyboard): on the screen and in raw pixels, as Microsoft's
+    // sample gives them (which warns that candidates do not appear for bounds
+    // of no width or height). The shell does not know the field's rect: the
+    // text is taken to be where the page was last touched -- a field is
+    // tapped to be typed into -- a line high (megler-w10m).
+    edit_.LayoutRequested([this](IInspectable const&,
+                                 CoreTextLayoutRequestedEventArgs const& e) {
+      const Rect window = CoreWindow::GetForCurrentThread().Bounds();
+      const float scale = static_cast<float>(rawPerView_ > 0 ? rawPerView_ : 1);
+      const float line = 24;
+      float x = 0, y = 0;
+      if (lastTouchKnown_) {
+        x = std::min(std::max(lastTouch_.X, 0.0f),
+                     std::max(window.Width - 2, 0.0f));
+        y = std::min(std::max(lastTouch_.Y - line / 2, 0.0f),
+                     std::max(window.Height - line, 0.0f));
+      }
+      auto bounds = e.Request().LayoutBounds();
+      bounds.ControlBounds(Rect{window.X * scale, window.Y * scale,
+                                window.Width * scale, window.Height * scale});
+      bounds.TextBounds(Rect{(window.X + x) * scale, (window.Y + y) * scale,
+                             2 * scale, line * scale});
+    });
+    // A composing keyboard (Chinese pinyin, Japanese kana: what is typed
+    // stays its own until a candidate is chosen) says when it begins and
+    // when it is over.
+    edit_.CompositionStarted([this](IInspectable const&,
+                                    CoreTextCompositionStartedEventArgs const&) {
+      // The args say only whether it was cancelled: where it starts is where
+      // the caret last was, which TextUpdating keeps true (a composing
+      // keyboard types from the caret).
+      composing_ = true;
+      composingFrom_ = std::clamp(editCaret_, 0,
+                                  static_cast<int32_t>(contextText_.size()));
+    });
+    edit_.CompositionCompleted(
+        [this](IInspectable const&,
+               CoreTextCompositionCompletedEventArgs const& e) {
+          OnCompositionCompleted(e);
+        });
+    // Windows took the text service's focus (a dialog opened): the page no
+    // longer has the keyboard.
+    edit_.FocusRemoved([this](IInspectable const&, IInspectable const&) {
+      editFocused_ = false;
+      EndTyping(false);
+    });
+  } catch (winrt::hresult_error const& e) {
+    edit_ = nullptr;
+    Log::Write(L"view: no text-edit context, so typing cannot reach the page: " +
+               std::wstring(e.message().c_str()));
+  }
+}
+
+// The keyboard replaced a range of the context's text. Outside a
+// composition that is what the user typed or committed: the difference goes
+// to the engine (backspaces for what went, text for what came). Inside one,
+// the whole composition's text goes as composition, and nothing is
+// committed -- the user has not confirmed anything yet.
+void EngineView::OnTextUpdating(CoreTextTextUpdatingEventArgs const& e) {
+  const CoreTextRange range = e.Range();
+  const int32_t size = static_cast<int32_t>(contextText_.size());
+  const int32_t start = std::clamp(range.StartCaretPosition, 0, size);
+  const int32_t end = std::clamp(range.EndCaretPosition, start, size);
+  const std::wstring inserted(e.Text().c_str(), e.Text().size());
+  const std::wstring before = contextText_;
+  contextText_ = before.substr(0, static_cast<size_t>(start)) + inserted +
+                 before.substr(static_cast<size_t>(end));
+  const CoreTextRange selection = e.NewSelection();
+  editAnchor_ = std::clamp(selection.StartCaretPosition, 0,
+                           static_cast<int32_t>(contextText_.size()));
+  editCaret_ =
+      std::clamp(selection.EndCaretPosition, editAnchor_,
+                 static_cast<int32_t>(contextText_.size()));
+  e.Result(CoreTextTextUpdatingResult::Succeeded);
+  if (!typing_) return;
+
+  if (!composing_) {
+    // A line feed in what the keyboard sends is its Enter (it also often
+    // comes as a key: OnKeyDown keeps them apart).
+    const bool enter =
+        inserted.find(L'\r') != std::wstring::npos ||
+        inserted.find(L'\n') != std::wstring::npos;
+    RelayText(before);
+    if (enter) {
+      enterByText_ = std::chrono::steady_clock::now();
+      SendKey(13);
+    }
+    // The mirror begun afresh once it has grown long, so a keyboard's own
+    // window does not read a field of unbounded length. Posted: the text
+    // service may not be told of a change while it is telling of one
+    // (megler-w10m).
+    if (contextText_.size() > 8192) ResetMirror();
+    return;
+  }
+  // What is being composed, from where the composition began: the field may
+  // hold committed text before it.
+  const std::wstring composed =
+      contextText_.substr(static_cast<size_t>(
+          std::clamp(composingFrom_, 0, static_cast<int32_t>(contextText_.size()))));
+  if (Api().input_composition) {
+    Api().input_composition(reinterpret_cast<const uint16_t*>(composed.c_str()),
+                            static_cast<int32_t>(composed.size()));
+  }
+}
+
+// The composition is over: the user chose a candidate (the final text sits
+// in the context's text where the composition was), or dismissed it.
+void EngineView::OnCompositionCompleted(
+    CoreTextCompositionCompletedEventArgs const& e) {
+  composing_ = false;
+  bool canceled = false;
+  try {
+    canceled = e.IsCanceled();
   } catch (winrt::hresult_error const&) {
-    return false;
+  }
+  if (typing_) {
+    if (canceled) {
+      if (Api().input_composition) Api().input_composition(L"", 0);
+    } else {
+      // Commit what became of the composition. The engine clears the
+      // composition as it commits (VwInputMethod::CommitText). The args say
+      // only whether it was cancelled and how it was segmented: where the
+      // final text sits is where the composition began (composingFrom_) to
+      // where the caret now is, which TextUpdating kept true throughout.
+      const int32_t size = static_cast<int32_t>(contextText_.size());
+      const int32_t start = std::clamp(composingFrom_, 0, size);
+      const int32_t end = std::clamp(editCaret_, start, size);
+      const std::wstring final_ =
+          contextText_.substr(static_cast<size_t>(start),
+                              static_cast<size_t>(end - start));
+      if (!final_.empty() && Api().input_text) {
+        Api().input_text(reinterpret_cast<const uint16_t*>(final_.c_str()),
+                         static_cast<int32_t>(final_.size()));
+      }
+    }
+  }
+  // The composition's text leaves the mirror: the shell holds nothing once
+  // it is over. Posted: not inside the event (megler-w10m).
+  PostToUi([this]() {
+    if (!edit_) return;
+    try {
+      CoreTextRange all{};
+      all.StartCaretPosition = 0;
+      all.EndCaretPosition = static_cast<int32_t>(contextText_.size());
+      contextText_.clear();
+      editAnchor_ = editCaret_ = 0;
+      CoreTextRange caret{};
+      edit_.NotifyTextChanged(all, 0, caret);
+    } catch (winrt::hresult_error const&) {
+    }
+  });
+}
+
+// The keyboard's text changes reach the engine as the difference from what
+// it has: Backspace keys for what went, text for what came. Normally that
+// is just the typed characters; a keyboard that replaces a word (a
+// suggestion taken) becomes some backspaces and the word.
+void EngineView::RelayText(std::wstring const& before) {
+  if (!Api().input_text && !Api().input_key) return;
+  const std::wstring& now = contextText_;
+  size_t common = 0;
+  while (common < before.size() && common < now.size() &&
+         before[common] == now[common]) {
+    ++common;
+  }
+  // Not between the two halves of a character outside the basic plane.
+  if (common > 0 && common < now.size() && IsHighSurrogate(now[common - 1])) {
+    --common;
+  }
+  // One Backspace for each character that is no longer there (a pair of
+  // halves is one).
+  int32_t gone = 0;
+  for (size_t i = common; i < before.size(); ++i) {
+    if (!IsLowSurrogate(before[i]) || i == common) ++gone;
+  }
+  for (int32_t i = 0; i < gone; ++i) SendKey(8);
+  if (now.size() > common && Api().input_text) {
+    Api().input_text(reinterpret_cast<const uint16_t*>(now.c_str() + common),
+                     static_cast<int32_t>(now.size() - common));
+  }
+}
+
+// The mirror begun afresh: the context's text is empty, the caret at 0, and
+// the text service told. Posted, so it never lands inside one of the text
+// service's own events -- a change told while it is telling of one ends a
+// composition (megler-w10m).
+void EngineView::ResetMirror() {
+  PostToUi([this]() {
+    if (!edit_) return;
+    try {
+      CoreTextRange all{};
+      all.StartCaretPosition = 0;
+      all.EndCaretPosition = static_cast<int32_t>(contextText_.size());
+      contextText_.clear();
+      editAnchor_ = editCaret_ = 0;
+      CoreTextRange caret{};
+      edit_.NotifyTextChanged(all, 0, caret);
+    } catch (winrt::hresult_error const&) {
+    }
+  });
+}
+
+void EngineView::OnKeyDown(KeyEventArgs const& args) {
+  if (!typing_) return;
+  const int32_t code = static_cast<int32_t>(args.Key());
+  const uint32_t modifiers = HeldModifiers();
+  // A keyboard's shortcuts (Ctrl+A, C, V, X, Z; Ctrl+L, T, W...) make no
+  // text: with Ctrl or Alt held, a letter or a digit goes to the engine as
+  // a key.
+  const bool shortcut =
+      (modifiers & (2 | 4)) &&
+      ((code >= 'A' && code <= 'Z') || (code >= '0' && code <= '9'));
+  bool editing = false;
+  switch (code) {
+    case 8:    // Back
+    case 9:    // Tab
+    case 13:   // Enter
+    case 27:   // Escape
+    case 33: case 34: case 35: case 36:  // PageUp, PageDown, End, Home
+    case 37: case 38: case 39: case 40:  // arrows
+    case 46:   // Delete
+      editing = true;
+      break;
+    default:
+      break;
+  }
+  if (!shortcut && !editing) return;
+  args.Handled(true);
+
+  if (code == 8) {
+    // The text service deletes nothing for a text-edit context: Backspace
+    // comes as a key, and the field it belongs to deletes (Microsoft's
+    // sample; megler-w10m). The mirror drops the character before its caret,
+    // and the engine's field does the same through the key.
+    if (editCaret_ > 0 &&
+        editCaret_ <= static_cast<int32_t>(contextText_.size())) {
+      int32_t from = editCaret_ - 1;
+      // (A character outside the basic plane is two halves, and one Backspace.)
+      if (from > 0 && IsLowSurrogate(contextText_[from]) &&
+          IsHighSurrogate(contextText_[from - 1])) {
+        --from;
+      }
+      const int32_t to = editCaret_;
+      contextText_.erase(static_cast<size_t>(from),
+                         static_cast<size_t>(to - from));
+      editAnchor_ = editCaret_ = from;
+      try {
+        CoreTextRange gone{};
+        gone.StartCaretPosition = from;
+        gone.EndCaretPosition = to;
+        CoreTextRange caret{};
+        caret.StartCaretPosition = caret.EndCaretPosition = from;
+        edit_.NotifyTextChanged(gone, 0, caret);
+      } catch (winrt::hresult_error const&) {
+      }
+    }
+    SendKey(8);
+    return;
+  }
+
+  // Enter: what the keyboard's line feed already sent a moment ago is the
+  // same Enter (megler-w10m).
+  if (code == 13) {
+    if (std::chrono::steady_clock::now() - enterByText_ <
+        std::chrono::milliseconds(150)) {
+      return;
+    }
+    SendKey(13);
+    return;
+  }
+
+  // The rest: a key to the engine, and -- while nothing is being composed --
+  // the mirror begun afresh, for the field has changed in ways the shell
+  // cannot mirror (the caret moved, a paste, a word deleted). While a
+  // composition is up these keys are not forwarded at all: they are the
+  // composition's own, and a change told to the text service would end it.
+  if (composing_) return;
+  SendKey(code);
+  if (shortcut || code == 9 || code == 27 || code == 46 ||
+      (code >= 33 && code <= 40)) {
+    ResetMirror();
+  }
+}
+
+void EngineView::TakeFocus() {
+  try {
+    edit_.NotifyFocusEnter();
+    editFocused_ = true;
+  } catch (winrt::hresult_error const&) {
+  }
+}
+
+void EngineView::DropFocus() {
+  if (!editFocused_) return;
+  editFocused_ = false;
+  try {
+    edit_.NotifyFocusLeave();
+  } catch (winrt::hresult_error const&) {
   }
 }
 
@@ -571,7 +877,7 @@ void EngineView::ReportKeyboard(Rect occluded) {
   int32_t pixels = 0;
   // Only a keyboard typing into the page covers the page: one raised for the
   // address bar is the chrome's business.
-  if (occluded.Height > 0 && SinkFocused()) {
+  if (occluded.Height > 0 && typing_) {
     // What the keyboard covers of the room, whatever lies below it.
     try {
       const Point origin =
@@ -590,21 +896,23 @@ void EngineView::ReportKeyboard(Rect occluded) {
 void EngineView::ApplyInputKind(int32_t kind) {
   if (kind == sinkKind_) return;
   sinkKind_ = kind;
-  InputScopeNameValue value = InputScopeNameValue::Default;
+  if (!edit_) return;
+  CoreTextInputScope scope = CoreTextInputScope::Default;
   switch (kind) {
-    case 2: value = InputScopeNameValue::Password; break;
-    case 3: value = InputScopeNameValue::Search; break;
-    case 4: value = InputScopeNameValue::EmailSmtpAddress; break;
-    case 5: value = InputScopeNameValue::Number; break;
-    case 6: value = InputScopeNameValue::TelephoneNumber; break;
-    case 7: value = InputScopeNameValue::Url; break;
+    // (Plain text is the scope the keyboard starts with: Default.)
+    case 1: case 8: scope = CoreTextInputScope::Default; break;
+    case 2: scope = CoreTextInputScope::Password; break;
+    case 3: scope = CoreTextInputScope::Search; break;
+    case 4: scope = CoreTextInputScope::EmailAddress; break;
+    case 5: scope = CoreTextInputScope::Number; break;
+    case 6: scope = CoreTextInputScope::TelephoneNumber; break;
+    case 7: scope = CoreTextInputScope::Url; break;
     default: break;
   }
-  InputScope scope;
-  InputScopeName name;
-  name.NameValue(value);
-  scope.Names().Append(name);
-  sink_.InputScope(scope);
+  try {
+    edit_.InputScope(scope);
+  } catch (winrt::hresult_error const&) {
+  }
 }
 
 // Whether the keyboard has something to do: a new request for it, a request
@@ -632,13 +940,12 @@ void EngineView::FollowTextInput() {
   auto pane = InputPane::GetForCurrentView();
   if (clicked && !typing_) {
     // A field clicked with a mouse (Continuum): the keyboard there, a USB or
-    // Bluetooth one, types into the sink; no on-screen keyboard is raised.
+    // Bluetooth one, types into the edit context; no on-screen keyboard is
+    // raised.
     typing_ = true;
     ApplyInputKind(kind);
-    sink_.IsTabStop(true);
-    const bool focused = sink_.Focus(FocusState::Programmatic);
-    Log::Write(std::wstring(L"view: text field clicked, sink ") +
-               (focused ? L"focused" : L"refused"));
+    TakeFocus();
+    Log::Write(L"view: text field clicked, the text service has the focus");
     return;
   }
   if (wanted && serial != lastTextSerial_) {
@@ -647,13 +954,10 @@ void EngineView::FollowTextInput() {
     lastTextSerial_ = serial;
     typing_ = true;
     ApplyInputKind(kind);
-    sink_.IsTabStop(true);
-    const bool focused = sink_.Focus(FocusState::Programmatic);
-    // Focus alone raises the keyboard only for a focus from a touch, and
-    // this one came from the engine, so ask outright as well.
+    TakeFocus();
+    // The pane's policy is manual, so ask outright (megler-w10m).
     const bool shown = pane.TryShow();
-    Log::Write(std::wstring(L"view: text field, sink ") +
-               (focused ? L"focused" : L"refused") + L", keyboard " +
+    Log::Write(std::wstring(L"view: text field, keyboard ") +
                (shown ? L"shown" : L"refused"));
     // A keyboard already up (it was the address bar's) raises no Showing:
     // report what it covers now.
@@ -662,19 +966,40 @@ void EngineView::FollowTextInput() {
     } catch (winrt::hresult_error const&) {
     }
   } else if (!wanted && !clicked && typing_) {
-    typing_ = false;
-    pane.TryHide();
+    EndTyping(true);
   } else if (typing_ && kind != sinkKind_) {
-    ApplyInputKind(kind);
+    // Another kind of field while typing: the text service reads its scope
+    // at the next focus, so the focus is left and taken again -- the
+    // keyboard stays up (megler-w10m). Never under a composition: a change
+    // of the focus ends it.
+    if (!composing_) {
+      DropFocus();
+      ApplyInputKind(kind);
+      TakeFocus();
+    }
+  }
+}
+
+// The page no longer has the keyboard: whatever was being composed is
+// dropped, the text service's focus goes, and -- when the shell itself is
+// taking it away -- the pane hides.
+void EngineView::EndTyping(bool hide) {
+  const bool wasTyping = typing_;
+  typing_ = false;
+  composing_ = false;
+  if (wasTyping && Api().input_composition) Api().input_composition(L"", 0);
+  DropFocus();
+  if (wasTyping && Api().set_keyboard_inset) Api().set_keyboard_inset(0);
+  if (hide) {
+    try {
+      InputPane::GetForCurrentView().TryHide();
+    } catch (winrt::hresult_error const&) {
+    }
   }
 }
 
 void EngineView::HideKeyboard() {
-  typing_ = false;
-  try {
-    InputPane::GetForCurrentView().TryHide();
-  } catch (winrt::hresult_error const&) {
-  }
+  EndTyping(true);
 }
 
 bool EngineView::HandleBack() {

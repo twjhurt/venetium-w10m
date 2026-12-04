@@ -7,17 +7,23 @@
 //
 // Fingers go to the engine as touch points in frame pixels; Aura's gesture
 // recogniser makes taps, scrolls, flings and pinches of them. Typing: the
-// phone raises its keyboard only for a focused text control, so an invisible
-// TextBox takes the keyboard's edits and passes them on. The keyboard comes
-// up when the page asks for it -- the user tapped a field -- and while it is
-// up the page is inset by what it covers, so the field stays in view.
+// phone raises its keyboard only for a focused text control, so the shell
+// holds the keyboard's text-edit focus with a CoreTextEditContext -- no XAML
+// control, the field is drawn by the engine inside the picture. What the
+// keyboard commits goes to the engine as text; what a composing keyboard is
+// holding back (Chinese pinyin, Japanese kana...) goes as composition, until
+// the user confirms it -- the candidate is never typed for them. The keyboard
+// comes up when the page asks for it -- the user tapped a field -- and while
+// it is up the page is inset by what it covers, so the field stays in view.
 //
 // Adapted from gecko-w10m's client/EngineView, which found out the hard way
 // how a Windows 10 Mobile keyboard and back button behave.
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace venetium_w10m::client {
@@ -67,11 +73,22 @@ class EngineView {
   void OnMouse(winrt::Windows::UI::Input::PointerPoint const& point,
                int32_t state, int32_t x, int32_t y);
   void WireKeyboard();
+  void MakeEditContext();
+  void OnTextUpdating(
+      winrt::Windows::UI::Text::Core::CoreTextTextUpdatingEventArgs const& args);
+  void OnCompositionCompleted(
+      winrt::Windows::UI::Text::Core::CoreTextCompositionCompletedEventArgs const&
+          args);
+  void OnKeyDown(winrt::Windows::UI::Core::KeyEventArgs const& args);
+  void TakeFocus();
+  void DropFocus();
+  void EndTyping(bool hide);
+  void RelayText(std::wstring const& before);
+  void ResetMirror();
   bool TextInputChanged(uint32_t state) const;
   void FollowTextInput();
   void ApplyInputKind(int32_t kind);
   void ReportKeyboard(winrt::Windows::Foundation::Rect occluded);
-  bool SinkFocused() const;
   void SendKey(int32_t vkey);
   static void PostToUi(std::function<void()> work);
 
@@ -82,7 +99,6 @@ class EngineView {
   winrt::Windows::UI::Xaml::Controls::Border input_{nullptr};
   // venetium_w10m_presenting's last answer.
   int32_t presenting_ = 0;
-  winrt::Windows::UI::Xaml::Controls::TextBox sink_{nullptr};
   winrt::Windows::UI::Xaml::Media::Imaging::WriteableBitmap bitmap_{nullptr};
   winrt::event_token tick_{};
 
@@ -112,9 +128,32 @@ class EngineView {
   // keyboard, but a keyboard is there to type into it.
   bool byMouse_ = false;
 
-  // Text input.
+  // Text input. The edit context is the keyboard's field: no XAML control,
+  // the engine draws the field. Its text is the shell's mirror of what the
+  // keyboard has typed so far -- what it committed (the engine has that too)
+  // and, while composing_, the composition it holds for the user to confirm.
+  // A keyboard that composes may select what it converts: the selection is
+  // both ends. The mirror is begun afresh once it grows long, and after any
+  // key that changed the field in a way the shell cannot mirror (an arrow, a
+  // paste): the keyboard's own window then reads an empty field, and typing
+  // goes on as a clean delta.
+  winrt::Windows::UI::Text::Core::CoreTextEditContext edit_{nullptr};
+  bool editFocused_ = false;
+  bool composing_ = false;
+  std::wstring contextText_;
+  int32_t editAnchor_ = 0;
+  int32_t editCaret_ = 0;
+  // Where the composition's text starts in contextText_.
+  int32_t composingFrom_ = 0;
+  // Where the user last touched, in window coordinates: a composition's
+  // candidates show at the field, which the shell only knows as the field's
+  // tap.
+  winrt::Windows::Foundation::Point lastTouch_{0, 0};
+  bool lastTouchKnown_ = false;
+  // When a line feed last came in committed text: an Enter key within a
+  // moment of that is the same Enter (megler-w10m, issue 7's neighbour).
+  std::chrono::steady_clock::time_point enterByText_{};
   bool typing_ = false;
-  bool clearing_ = false;
   bool followPending_ = false;
   uint32_t lastTextSerial_ = 0;
   int32_t sinkKind_ = -1;
