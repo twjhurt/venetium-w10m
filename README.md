@@ -1,5 +1,7 @@
 # venetium-w10m
 
+中文文档：[README.zh-CN.md](README.zh-CN.md)
+
 **Venetium for Windows 10 Mobile**: Chromium 150 — the engine of
 [Venetium](https://github.com/hamed7ir/venetium), Chromium for old 32-bit ARM
 Windows tablets — as a UWP browser for Lumia-era phones, with Chrome's own
@@ -9,6 +11,31 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 > **Status: usable, early.** It runs every day on an HP Elite x3 (Direct3D
 > feature level 11_1) and on a Lumia 650 (feature level 9_3, 1 GB of RAM).
 > Expect rough edges; logs help (see *Reporting a problem*).
+
+## Changes in this fork (twjhurt)
+
+On top of the original port (by Ilya Vysotsky), this fork adds
+(`patches/w10m/0095`–`0097` and the shell's changes):
+
+- **Chinese interface language**: the chrome paks build zh-CN; the phone's
+  menu labels follow the display language chosen in `chrome://settings`
+  (English or Chinese). The browser process's resolved application locale is
+  read, not the system UI language, so switching the language in the settings
+  takes effect at once.
+- **Chinese (IME) input**: the page's edit box is a `CoreTextEditContext`,
+  the way Microsoft's custom edit controls do it. Chinese (and Japanese,
+  Korean...) candidates compose, page and commit as expected; before, the
+  invisible XAML TextBox ended the composition at every keystroke.
+- **Dialogs stay within the screen**: the external protocol dialog
+  ("Do you want to open...?") no longer sticks out of the portrait screen.
+  The widget's minimum size, the initial CenterWindow size and the modal
+  dialog bounds are all capped at the shell-reported work area (aura used to
+  raise every smaller window back to its minimum size, which defeated the
+  earlier clamps); the program name and origin elide, the message wraps at a
+  fixed width, and rotation works either way.
+- **Build helpers tolerate the local toolchain**: midl's equivalent tlb is a
+  warning; icacls's GBK output decodes fault-tolerantly; the Rust std finder
+  keeps the absolute path across drives.
 
 ## What it does
 
