@@ -1,5 +1,5 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: WorkBuddy <workbuddy@local>
+From: twjhurt <twjhurt@users.noreply.github.com>
 Date: Sat, 5 Dec 2026 17:49:34 +0800
 Subject: [PATCH] Windows 10 Mobile: dialogs stay within the screen, menus
  follow the chosen language
