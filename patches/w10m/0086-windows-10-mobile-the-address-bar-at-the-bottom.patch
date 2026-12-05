@@ -29,7 +29,7 @@ index 481dde25c6541dc72ee780dbd9e8b6a6a6b6f445..86935351f0be47cdefd32684d86371fe
    registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
                                  pref_registration_flags);
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index b05c5138eb968f7690c638daab6d0fe8d1af9fd5..fb223660c10b6bf8f2c7c5d21bd6472d0e6f6685 100644
+index 0d6c52fe0abbe1042165b1d64778e40a8842e9d4..f5623d9b7a02a6bec0a733e0e0e0930668494940 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
 @@ -124,6 +124,7 @@
@@ -40,15 +40,15 @@ index b05c5138eb968f7690c638daab6d0fe8d1af9fd5..fb223660c10b6bf8f2c7c5d21bd6472d
  #include "chrome/browser/ui/web_applications/app_browser_controller.h"
  #include "chrome/browser/ui/w10m_prefs.h"
  #include "chrome/common/webui_url_constants.h"
-@@ -1441,6 +1442,7 @@ void AppMenuModel::BuildPhoneMenu() {
-   shell->AddCheckItem(kW10mAmoledCommand, u"Black theme (AMOLED)");
+@@ -1450,6 +1451,7 @@ void AppMenuModel::BuildPhoneMenu() {
+   shell->AddCheckItem(kW10mAmoledCommand, W10mUi(u"Black theme (AMOLED)", u"黑色主题（AMOLED）"));
    shell->AddCheckItem(kW10mHideToolbarCommand,
-                       u"Hide the toolbar when scrolling");
-+  shell->AddCheckItem(kW10mToolbarAtBottomCommand, u"Address bar at the bottom");
+                       W10mUi(u"Hide the toolbar when scrolling", u"滚动时隐藏工具栏"));
++  shell->AddCheckItem(kW10mToolbarAtBottomCommand, W10mUi(u"Address bar at the bottom", u"底部地址栏"));
    sub_menus_.push_back(std::move(shell));
    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile", sub_menus_.back().get());
  }
-@@ -1474,6 +1476,15 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
+@@ -1483,6 +1485,15 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
      }
      return;
    }
@@ -64,7 +64,7 @@ index b05c5138eb968f7690c638daab6d0fe8d1af9fd5..fb223660c10b6bf8f2c7c5d21bd6472d
    if (command_id == kW10mAmoledCommand ||
        command_id == kW10mHideToolbarCommand) {
      // The embedder and the toolbar's controller watch these.
-@@ -2233,6 +2244,10 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2242,6 +2253,10 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
      return browser_->profile()->GetPrefs()->GetBoolean(
          w10m::prefs::kHideToolbarOnScroll);
    }
@@ -75,7 +75,7 @@ index b05c5138eb968f7690c638daab6d0fe8d1af9fd5..fb223660c10b6bf8f2c7c5d21bd6472d
  #endif
    PrefService* prefs = browser_->profile()->GetPrefs();
    if (command_id == IDC_SHOW_BOOKMARK_BAR) {
-@@ -2267,7 +2282,8 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
+@@ -2276,7 +2291,8 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
        command_id == kW10mAppColorsCommand ||
        command_id == kW10mDesktopByDefaultCommand ||
        command_id == kW10mAmoledCommand ||

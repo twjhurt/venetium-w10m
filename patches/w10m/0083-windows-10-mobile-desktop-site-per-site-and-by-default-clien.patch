@@ -69,27 +69,27 @@ index 4ceb090d1f48b231943efa2f6d2249187fd4b8e4..bc63a8c7bc33d18558dfa331acb1d1e7
    registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
                                  pref_registration_flags);
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index 389b80392f95980a2c7fab1cb4e5d8f4f57f2a23..8825acdf08c4cf4e7b0ee6d3a604550166a67012 100644
+index f1e44d55184b8ffc3c74fbdbb7cd2aa86ab097ce..303df8ba3f62717a0dc64e0b938bcad2b490cdbf 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -1420,6 +1420,8 @@ void AppMenuModel::BuildPhoneMenu() {
+@@ -1429,6 +1429,8 @@ void AppMenuModel::BuildPhoneMenu() {
    }
-   AddItem(kW10mAppsCommand, u"Apps");
-   AddCheckItem(kW10mBlockAdsCommand, u"Block ads on this site");
+   AddItem(kW10mAppsCommand, W10mUi(u"Apps", u"应用"));
+   AddCheckItem(kW10mBlockAdsCommand, W10mUi(u"Block ads on this site", u"屏蔽此站点上的广告"));
 +  // As Chrome for Android's: remembered for the site.
-+  AddCheckItem(IDC_TOGGLE_REQUEST_TABLET_SITE, u"Desktop site");
++  AddCheckItem(IDC_TOGGLE_REQUEST_TABLET_SITE, W10mUi(u"Desktop site", u"电脑版网站"));
    AddSeparator(ui::NORMAL_SEPARATOR);
  
    AddItemWithStringIdAndVectorIcon(this, IDC_OPTIONS, IDS_SETTINGS,
-@@ -1435,6 +1437,7 @@ void AppMenuModel::BuildPhoneMenu() {
-   shell->AddItem(kW10mShellCommandFirst + 2, u"Engine switches (restart)");
-   shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
-   shell->AddCheckItem(kW10mJitCommand, u"JavaScript JIT (restart)");
-+  shell->AddCheckItem(kW10mDesktopByDefaultCommand, u"Desktop site by default");
+@@ -1444,6 +1446,7 @@ void AppMenuModel::BuildPhoneMenu() {
+   shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
+   shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
+   shell->AddCheckItem(kW10mJitCommand, W10mUi(u"JavaScript JIT (restart)", u"JavaScript JIT（重启）"));
++  shell->AddCheckItem(kW10mDesktopByDefaultCommand, W10mUi(u"Desktop site by default", u"默认电脑版网站"));
    sub_menus_.push_back(std::move(shell));
    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile", sub_menus_.back().get());
  }
-@@ -1468,6 +1471,13 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
+@@ -1477,6 +1480,13 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
      }
      return;
    }
@@ -103,7 +103,7 @@ index 389b80392f95980a2c7fab1cb4e5d8f4f57f2a23..8825acdf08c4cf4e7b0ee6d3a6045501
    if (command_id == kW10mAppColorsCommand) {
      PrefService* prefs = browser_->profile()->GetPrefs();
      prefs->SetBoolean(w10m::prefs::kAppThemeColors,
-@@ -2199,6 +2209,10 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2208,6 +2218,10 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
      return browser_->profile()->GetPrefs()->GetBoolean(
          w10m::prefs::kAppThemeColors);
    }
@@ -114,7 +114,7 @@ index 389b80392f95980a2c7fab1cb4e5d8f4f57f2a23..8825acdf08c4cf4e7b0ee6d3a6045501
  #endif
    PrefService* prefs = browser_->profile()->GetPrefs();
    if (command_id == IDC_SHOW_BOOKMARK_BAR) {
-@@ -2230,7 +2244,8 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2239,7 +2253,8 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
  bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
  #if defined(VENETIUM_W10M)
    if (IsW10mShellCommand(command_id) || command_id == kW10mAppsCommand ||

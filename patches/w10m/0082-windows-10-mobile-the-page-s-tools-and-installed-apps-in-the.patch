@@ -41,7 +41,7 @@ index 78b39b8f642d529708bd1450afff566ad8e4e4d7..4ceb090d1f48b231943efa2f6d224918
    registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
                                  pref_registration_flags);
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4f57f2a23 100644
+index c91f393a6c71b209ed169fe5b221613eee6292f9..f1e44d55184b8ffc3c74fbdbb7cd2aa86ab097ce 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
 @@ -121,6 +121,15 @@
@@ -87,7 +87,7 @@ index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4
  
  bool IsW10mShellCommand(int command_id) {
    return (command_id >= kW10mShellCommandFirst &&
-@@ -1311,6 +1340,16 @@ void AppMenuModel::SetW10mShellCommandHandler(
+@@ -1320,6 +1349,16 @@ void AppMenuModel::SetW10mShellCommandHandler(
  void AppMenuModel::SetW10mJitOn(bool on) {
    g_w10m_jit_on = on;
  }
@@ -104,7 +104,7 @@ index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4
  #endif  // defined(VENETIUM_W10M)
  
  #if defined(VENETIUM_W10M)
-@@ -1357,6 +1396,32 @@ void AppMenuModel::BuildPhoneMenu() {
+@@ -1366,6 +1405,32 @@ void AppMenuModel::BuildPhoneMenu() {
                                        sub_menus_.back().get(), kDevicesIcon);
    AddSeparator(ui::NORMAL_SEPARATOR);
  
@@ -130,14 +130,14 @@ index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4
 +                            : kDesktopWindowsChromeRefreshOldIcon,
 +                        ui::kColorMenuIcon, kDefaultIconSize));
 +  }
-+  AddItem(kW10mAppsCommand, u"Apps");
-+  AddCheckItem(kW10mBlockAdsCommand, u"Block ads on this site");
++  AddItem(kW10mAppsCommand, W10mUi(u"Apps", u"应用"));
++  AddCheckItem(kW10mBlockAdsCommand, W10mUi(u"Block ads on this site", u"屏蔽此站点上的广告"));
 +  AddSeparator(ui::NORMAL_SEPARATOR);
 +
    AddItemWithStringIdAndVectorIcon(this, IDC_OPTIONS, IDS_SETTINGS,
                                     kSettingsIcon);
    AddItemWithStringIdAndVectorIcon(this, IDC_HELP_PAGE_VIA_MENU,
-@@ -1377,6 +1442,41 @@ void AppMenuModel::BuildPhoneMenu() {
+@@ -1386,6 +1451,41 @@ void AppMenuModel::BuildPhoneMenu() {
  
  void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
  #if defined(VENETIUM_W10M)
@@ -179,7 +179,7 @@ index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4
    if (command_id == kW10mJitCommand) {
      g_w10m_jit_on = !g_w10m_jit_on;
      if (g_w10m_shell_command) {
-@@ -2091,6 +2191,14 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2100,6 +2200,14 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
    if (command_id == kW10mJitCommand) {
      return g_w10m_jit_on;
    }
@@ -194,7 +194,7 @@ index bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f..389b80392f95980a2c7fab1cb4e5d8f4
  #endif
    PrefService* prefs = browser_->profile()->GetPrefs();
    if (command_id == IDC_SHOW_BOOKMARK_BAR) {
-@@ -2121,9 +2229,16 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2130,9 +2238,16 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
  
  bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
  #if defined(VENETIUM_W10M)
@@ -320,7 +320,7 @@ index 049bc04d6a33b5be6b680d4f62813d2a255ea7a9..bd2ee0a7f23ce8bae7b4dfd14ee5dcb3
        AppBrowserController::GetBackgroundColor();
    std::optional<SkColor> manifest_color = GetResolvedManifestBackgroundColor();
 diff --git a/chrome/browser/ui/web_applications/web_app_menu_model.cc b/chrome/browser/ui/web_applications/web_app_menu_model.cc
-index 050ccb604f4c2acc429f0e406af73bad2c93c458..db5fdb2f71800fe519a16fa465f4e6d5be6cba63 100644
+index 050ccb604f4c2acc429f0e406af73bad2c93c458..a9078092f92cd576f3f1503ada684598cb4125fa 100644
 --- a/chrome/browser/ui/web_applications/web_app_menu_model.cc
 +++ b/chrome/browser/ui/web_applications/web_app_menu_model.cc
 @@ -212,6 +212,12 @@ void WebAppMenuModel::Build() {
@@ -330,9 +330,9 @@ index 050ccb604f4c2acc429f0e406af73bad2c93c458..db5fdb2f71800fe519a16fa465f4e6d5
 +  // The phone's way back to an installed app is a tile on Start; and the
 +  // app's toolbar in its own colours, or the browser's.
 +  if (AppMenuModel::GetW10mPinAppHandler()) {
-+    AddItem(kW10mPinToStartCommand, u"Pin to Start");
++    AddItem(kW10mPinToStartCommand, W10mUi(u"Pin to Start", u"固定到“开始”屏幕"));
 +  }
-+  AddCheckItem(kW10mAppColorsCommand, u"App's own colours");
++  AddCheckItem(kW10mAppColorsCommand, W10mUi(u"App's own colours", u"使用应用自身颜色"));
  #endif
  
    if (ShouldAllowOpenInChrome(browser())) {

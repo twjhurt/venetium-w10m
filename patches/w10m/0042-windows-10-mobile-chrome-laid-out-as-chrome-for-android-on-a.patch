@@ -62,10 +62,10 @@ index d30b61b26f15324edcd5f2d576a3e864787c4432..6dd4ba2c86008725a05a484a26048fad
  }
  }  // namespace features
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index 8222917f2bb9e1b4c644b45c0c373228b6792a78..21f4e89bd696528bed597c5637fd204a5fa926d2 100644
+index 659f4f394bf6b5266ac159eee874bc218b48ce5e..3c4d5b80005c3cb34d1fe72a9c34c657764fc770 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -2091,6 +2091,17 @@ void AppMenuModel::Build() {
+@@ -2100,6 +2100,17 @@ void AppMenuModel::Build() {
    // Build (and, by extension, Init) should only be called once.
    DCHECK_EQ(0u, GetItemCount());
  

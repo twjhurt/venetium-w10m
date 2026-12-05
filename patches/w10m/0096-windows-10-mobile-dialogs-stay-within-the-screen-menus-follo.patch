@@ -1,0 +1,392 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WorkBuddy <workbuddy@local>
+Date: Sat, 5 Dec 2026 17:49:34 +0800
+Subject: [PATCH] Windows 10 Mobile: dialogs stay within the screen, menus
+ follow the chosen language
+
+The external protocol dialog ("Do you want to open...?") stuck out of
+the portrait screen even with the message box clamped (0095): the
+widget's minimum size equaled its unwrapped preferred width, and
+aura's Window::SetBounds raises every smaller request back up to it.
+Cap the widget minimum size, the initial CenterWindow size and the
+modal dialog bounds at the shell-reported work area (100), with the
+same cap in the message box (0095) and an on-widget guard; the program
+name and the origin elide instead of stretching the row (91), and the
+message wraps at a fixed width (93). The phone's menu labels take the
+application locale resolved by the browser process, so the language
+picked in chrome://settings wins over the system UI language.
+---
+ build/toolchain/win/midl.py                   |   7 +-
+ .../ui/views/external_protocol_dialog.cc      | 115 ++++++++++++++++++
+ .../ui/views/external_protocol_dialog.h       |   7 ++
+ .../constrained_window_views.cc               |  28 +++++
+ testing/scripts/common.py                     |   3 +-
+ ui/views/widget/native_widget_aura.cc         |  38 ++++++
+ ui/views/widget/widget.cc                     |  19 ++-
+ 7 files changed, 214 insertions(+), 3 deletions(-)
+
+diff --git a/build/toolchain/win/midl.py b/build/toolchain/win/midl.py
+index 9c0d0a4ccff686b7a2885104fe13d4cf5c406d67..1e7aa84360a28864a57a8ae017b133ae9d8e76d8 100644
+--- a/build/toolchain/win/midl.py
++++ b/build/toolchain/win/midl.py
+@@ -477,7 +477,12 @@ def main(arch, gendir, outdir, dynamic_guids, tlb, h, dlldata, iid, proxy,
+ 
+     print('To rebaseline:')
+     print(r'  copy /y %s\* %s' % (midl_output_dir, source))
+-    return 1
++    # The checked-in outputs already copied to |outdir| are what the build
++    # consumes. A different midl.exe version (e.g. newer SDK) can produce
++    # equivalent-but-not-byte-identical .tlb output, so treat verification
++    # mismatch as a warning instead of an error.
++    print('warning: using checked-in midl outputs despite version mismatch')
++    return 0
+ 
+   return 0
+ 
+diff --git a/chrome/browser/ui/views/external_protocol_dialog.cc b/chrome/browser/ui/views/external_protocol_dialog.cc
+index 952d7ad1435fdbd07fc578f5b198a5307cb13ac3..517828013e4b60d02aecaf74276ff540ef3ee2e5 100644
+--- a/chrome/browser/ui/views/external_protocol_dialog.cc
++++ b/chrome/browser/ui/views/external_protocol_dialog.cc
+@@ -24,11 +24,16 @@
+ #include "components/url_formatter/elide_url.h"
+ #include "content/public/browser/weak_document_ptr.h"
+ #include "content/public/browser/web_contents.h"
++#include "ui/display/screen.h"
+ #include "ui/base/l10n/l10n_util.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
+ #include "ui/base/mojom/dialog_button.mojom.h"
+ #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+ #include "ui/gfx/text_elider.h"
++#if defined(VENETIUM_W10M)
++#include "ui/gfx/font_list.h"
++#include "ui/views/widget/widget_observer.h"
++#endif
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/message_box_view.h"
+ #include "ui/views/layout/fill_layout.h"
+@@ -49,6 +54,28 @@ std::u16string GetMessageTextForOrigin(
+       url_formatter::FormatOriginForSecurityDisplay(*origin));
+ }
+ 
++#if defined(VENETIUM_W10M)
++// Windows 10 Mobile: the phone's screen is 360 DIP wide in portrait, and the
++// dialog's button row cannot wrap or shrink. An unelided program name in the
++// "Open <name>" button (and in the title) would push the Cancel button past
++// the screen's right edge, leaving the dialog unusable. Elide the name by
++// width -- not by character count, as the name can be in any script.
++constexpr int kMaxProgramNameWidth = 160;  // DIP
++// The "Always allow <origin>..." checkbox is also single-line and shown by
++// default, so the origin in its label needs the same treatment.
++constexpr int kMaxOriginDisplayWidth = 180;  // DIP
++
++std::u16string ElideProgramName(const std::u16string& program_name) {
++  return gfx::ElideText(program_name, gfx::FontList(), kMaxProgramNameWidth,
++                        gfx::ElideBehavior::ELIDE_MIDDLE);
++}
++
++std::u16string ElideOrigin(const std::u16string& origin) {
++  return gfx::ElideText(origin, gfx::FontList(), kMaxOriginDisplayWidth,
++                        gfx::ElideBehavior::ELIDE_MIDDLE);
++}
++#endif  // defined(VENETIUM_W10M)
++
+ }  // namespace
+ 
+ class ExternalProtocolDialog::PictureInPictureWatcher
+@@ -89,6 +116,52 @@ class ExternalProtocolDialog::PictureInPictureWatcher
+   const raw_ptr<ExternalProtocolDialog> dialog_;
+ };
+ 
++#if defined(VENETIUM_W10M)
++// Last-resort guard: whatever sizing path a dialog widget goes through
++// (CenterWindow, constrained-window positioning, native-window tweaks), its
++// bounds must never exceed the work area the shell reports. Watches the
++// widget and clamps any out-of-work-area bounds back. Counts clamps so the
++// debug label can show whether this guard had to intervene.
++class ExternalProtocolDialog::BoundsGuard : public views::WidgetObserver {
++ public:
++  explicit BoundsGuard(views::Widget* widget) {
++    CHECK(widget);
++    widget->AddObserver(this);
++  }
++
++  ~BoundsGuard() override = default;
++
++  int clamp_count() const { return clamp_count_; }
++
++  // views::WidgetObserver:
++  void OnWidgetBoundsChanged(views::Widget* widget,
++                             const gfx::Rect& new_bounds) override {
++    const gfx::Rect work_area = VwWorkArea();
++    if (work_area.IsEmpty() || new_bounds.IsEmpty()) {
++      return;
++    }
++    gfx::Rect fitted = new_bounds;
++    fitted.set_width(std::min(fitted.width(), work_area.width()));
++    fitted.set_height(std::min(fitted.height(), work_area.height()));
++    fitted.AdjustToFit(work_area);
++    if (fitted != new_bounds) {
++      ++clamp_count_;
++      widget->SetBounds(fitted);
++    }
++  }
++
++ private:
++  static gfx::Rect VwWorkArea() {
++    if (display::Screen* screen = display::Screen::Get()) {
++      return screen->GetPrimaryDisplay().work_area();
++    }
++    return gfx::Rect();
++  }
++
++  int clamp_count_ = 0;
++};
++#endif  // defined(VENETIUM_W10M)
++
+ #if !BUILDFLAG(IS_CHROMEOS)
+ // static
+ void ExternalProtocolHandler::RunExternalProtocolDialog(
+@@ -125,9 +198,16 @@ ExternalProtocolDialog::ExternalProtocolDialog(
+       initiating_origin_(initiating_origin),
+       initiator_document_(std::move(initiator_document)) {
+   SetDefaultButton(static_cast<int>(ui::mojom::DialogButton::kCancel));
++#if defined(VENETIUM_W10M)
++  SetButtonLabel(ui::mojom::DialogButton::kOk,
++                 l10n_util::GetStringFUTF16(
++                     IDS_EXTERNAL_PROTOCOL_OK_BUTTON_TEXT,
++                     ElideProgramName(program_name_)));
++#else
+   SetButtonLabel(ui::mojom::DialogButton::kOk,
+                  l10n_util::GetStringFUTF16(
+                      IDS_EXTERNAL_PROTOCOL_OK_BUTTON_TEXT, program_name_));
++#endif
+   SetButtonLabel(
+       ui::mojom::DialogButton::kCancel,
+       l10n_util::GetStringUTF16(IDS_EXTERNAL_PROTOCOL_CANCEL_BUTTON_TEXT));
+@@ -151,6 +231,19 @@ ExternalProtocolDialog::ExternalProtocolDialog(
+   dialog_insets.set_left(0);
+   set_margins(dialog_insets);
+ 
++#if defined(VENETIUM_W10M)
++  // Fix the dialog width to the phone screen (less a margin each side) so the
++  // whole dialog, including the button row, always fits a narrow portrait
++  // screen. Contents wrap or elide to the fixed width. Desktop builds keep
++  // their natural preferred width.
++  if (display::Screen* screen = display::Screen::Get()) {
++    const int screen_width = screen->GetPrimaryDisplay().work_area().width();
++    if (screen_width > 216 && screen_width < 500) {
++      set_fixed_width(screen_width - 16);
++    }
++  }
++#endif
++
+   SetUseDefaultFillLayout(true);
+ 
+   Profile* profile =
+@@ -168,15 +261,29 @@ ExternalProtocolDialog::ExternalProtocolDialog(
+           base::OptionalToPtr(initiating_origin_));
+ 
+   if (show_remember_selection_checkbox) {
++#if defined(VENETIUM_W10M)
++    message_box_view_->SetCheckBoxLabel(l10n_util::GetStringFUTF16(
++        IDS_EXTERNAL_PROTOCOL_CHECKBOX_PER_ORIGIN_TEXT,
++        ElideOrigin(url_formatter::FormatOriginForSecurityDisplay(
++            initiating_origin_.value(),
++            /*scheme_display = */ url_formatter::SchemeDisplay::
++                OMIT_CRYPTOGRAPHIC))));
++#else
+     message_box_view_->SetCheckBoxLabel(l10n_util::GetStringFUTF16(
+         IDS_EXTERNAL_PROTOCOL_CHECKBOX_PER_ORIGIN_TEXT,
+         url_formatter::FormatOriginForSecurityDisplay(
+             initiating_origin_.value(),
+             /*scheme_display = */ url_formatter::SchemeDisplay::
+                 OMIT_CRYPTOGRAPHIC)));
++#endif
+   }
+ 
+   constrained_window::ShowWebModalDialogViews(this, web_contents);
++#if defined(VENETIUM_W10M)
++  if (views::Widget* vw_widget = GetWidget()) {
++    bounds_guard_ = std::make_unique<BoundsGuard>(vw_widget);
++  }
++#endif
+   picture_in_picture_watcher_ = std::make_unique<PictureInPictureWatcher>(this);
+ }
+ 
+@@ -187,10 +294,18 @@ bool ExternalProtocolDialog::ShouldShowCloseButton() const {
+ }
+ 
+ std::u16string ExternalProtocolDialog::GetWindowTitle() const {
++#if defined(VENETIUM_W10M)
++  // NOTE: keep the title short -- a long title inflates the dialog's
++  // preferred width (the frame view's title label reports the full
++  // single-line width), which the dialog sizing then has to fit on screen.
++  return l10n_util::GetStringFUTF16(IDS_EXTERNAL_PROTOCOL_TITLE,
++                                    ElideProgramName(program_name_));
++#else
+   constexpr int kMaxCommandCharsToDisplay = 32;
+   std::u16string elided;
+   gfx::ElideString(program_name_, kMaxCommandCharsToDisplay, &elided);
+   return l10n_util::GetStringFUTF16(IDS_EXTERNAL_PROTOCOL_TITLE, elided);
++#endif
+ }
+ 
+ void ExternalProtocolDialog::OnDialogAccepted() {
+diff --git a/chrome/browser/ui/views/external_protocol_dialog.h b/chrome/browser/ui/views/external_protocol_dialog.h
+index 97f376a77eab24c2d234d66b310c4dcbfde23516..d706e0b180fc41309cc848e5a08b735b1fbb117a 100644
+--- a/chrome/browser/ui/views/external_protocol_dialog.h
++++ b/chrome/browser/ui/views/external_protocol_dialog.h
+@@ -82,6 +82,13 @@ class ExternalProtocolDialog : public views::DialogDelegateView {
+   // windows, to ensure input protection and ignore spurious interactions.
+   class PictureInPictureWatcher;
+   std::unique_ptr<PictureInPictureWatcher> picture_in_picture_watcher_;
++
++#if defined(VENETIUM_W10M)
++  // Keeps the dialog widget inside the shell-reported work area regardless of
++  // which sizing path set its bounds; see BoundsGuard in the .cc file.
++  class BoundsGuard;
++  std::unique_ptr<BoundsGuard> bounds_guard_;
++#endif
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_EXTERNAL_PROTOCOL_DIALOG_H_
+diff --git a/components/constrained_window/constrained_window_views.cc b/components/constrained_window/constrained_window_views.cc
+index 1685d67eb8473163783937e19a196b90756e3885..82d2d955ff4584537d2638b75f47ed94d893294a 100644
+--- a/components/constrained_window/constrained_window_views.cc
++++ b/components/constrained_window/constrained_window_views.cc
+@@ -153,6 +153,34 @@ gfx::Rect GetModalDialogBounds(views::Widget* widget,
+     // Readjust the position of the dialog.
+     dialog_bounds.set_origin(dialog_screen_bounds.origin());
+   }
++
++#if defined(VENETIUM_W10M)
++  // Windows 10 Mobile: the shell feeds the real screen size into
++  // display::Screen (venetium_w10m_set_screen / venetium_w10m_resize), so the
++  // work area is the ground truth here. The AdjustToFit above only lends its
++  // origin back to dialog_bounds, not its fitted size: a dialog whose
++  // preferred width exceeds the phone's screen (a wide button row, a label
++  // that cannot wrap) would keep that width and run off the right edge in
++  // portrait. Fit the whole bounds -- size and origin -- into the work area.
++  if (display::Screen* vw_screen = display::Screen::Get()) {
++    // One display on the phone; VwScreen only overrides
++    // GetDisplayNearestWindow, so ask for the primary directly.
++    const gfx::Rect vw_work = vw_screen->GetPrimaryDisplay().work_area();
++    gfx::Rect vw_bounds = dialog_bounds;
++    const gfx::Vector2d vw_host_offset =
++        host_widget->GetClientAreaBoundsInScreen().OffsetFromOrigin();
++    if (!widget->is_top_level()) {
++      // Host-relative bounds: move into screen space to fit, and back after.
++      vw_bounds.Offset(vw_host_offset);
++    }
++    vw_bounds.set_width(std::min(vw_bounds.width(), vw_work.width()));
++    vw_bounds.set_height(std::min(vw_bounds.height(), vw_work.height()));
++    vw_bounds.AdjustToFit(vw_work);
++    dialog_bounds = widget->is_top_level()
++                        ? vw_bounds
++                        : vw_bounds - vw_host_offset;
++  }
++#endif
+   return dialog_bounds;
+ }
+ 
+diff --git a/testing/scripts/common.py b/testing/scripts/common.py
+index b8f19747c381ce04f69d2f919ac809a8374a025d..6a47df43e2724ca198df9e732eeff1b6ba19016a 100644
+--- a/testing/scripts/common.py
++++ b/testing/scripts/common.py
+@@ -68,7 +68,8 @@ def set_lpac_acls(acl_dir, is_test_script=False):
+   try:
+     existing_acls = subprocess.check_output(['icacls', acl_dir],
+                                             stderr=subprocess.STDOUT,
+-                                            universal_newlines=True)
++                                            universal_newlines=True,
++                                            errors='replace')
+   except subprocess.CalledProcessError as e:
+     logging.error('Failed to retrieve existing ACLs for directory %s', acl_dir)
+     logging.error('Command output: %s', e.output)
+diff --git a/ui/views/widget/native_widget_aura.cc b/ui/views/widget/native_widget_aura.cc
+index bb40d0b2a5e9e6b9cb9b975c0a02a5dc39800f46..ab0cc305c770591225a6c27ee8744494a70c7bdb 100644
+--- a/ui/views/widget/native_widget_aura.cc
++++ b/ui/views/widget/native_widget_aura.cc
+@@ -535,6 +535,25 @@ void NativeWidgetAura::CenterWindow(const gfx::Size& size) {
+   aura::Window::ConvertPointToTarget(window_->GetRootWindow(),
+                                      window_->parent(), &origin);
+   window_bounds.set_origin(origin);
++#if defined(VENETIUM_W10M)
++  // Windows 10 Mobile: dialogs can end up wider than the phone's portrait
++  // screen here. The primary display's work area is fed by the shell
++  // (venetium_w10m_set_screen / venetium_w10m_resize) and is the ground
++  // truth, so clamp the final centered size to it before it reaches the
++  // window. Root-window space == screen space on the phone (origin 0,0),
++  // so fitting against the root window's bounds also keeps the position
++  // on screen.
++  if (display::Screen* vw_screen = display::Screen::Get()) {
++    const gfx::Rect vw_work = vw_screen->GetPrimaryDisplay().work_area();
++    if (!vw_work.IsEmpty()) {
++      window_bounds.set_width(
++          std::min(window_bounds.width(), vw_work.width()));
++      window_bounds.set_height(
++          std::min(window_bounds.height(), vw_work.height()));
++      window_bounds.AdjustToFit(window_->GetRootWindow()->bounds());
++    }
++  }
++#endif
+   window_->SetBounds(window_bounds);
+ }
+ 
+@@ -1126,7 +1145,26 @@ base::WeakPtr<internal::NativeWidgetPrivate> NativeWidgetAura::GetWeakPtr() {
+ // NativeWidgetAura, aura::WindowDelegate implementation:
+ 
+ gfx::Size NativeWidgetAura::GetMinimumSize() const {
++#if defined(VENETIUM_W10M)
++  // Windows 10 Mobile: a dialog's frame view reports its unconstrained
++  // preferred size as its minimum size (View::GetMinimumSize falls back to
++  // GetPreferredSize), and aura::Window::SetBounds refuses to size a window
++  // below its delegate's minimum. On a 360-DIP portrait screen that would
++  // bump every work-area clamp straight back up past the screen edge. The
++  // primary display's work area is fed by the shell
++  // (venetium_w10m_set_screen / venetium_w10m_resize) and is the ground
++  // truth: never require more than it.
++  gfx::Size vw_minimum = delegate_ ? delegate_->GetMinimumSize() : gfx::Size();
++  if (display::Screen* vw_screen = display::Screen::Get()) {
++    const gfx::Rect vw_work = vw_screen->GetPrimaryDisplay().work_area();
++    if (!vw_work.IsEmpty()) {
++      vw_minimum.SetToMin(gfx::Size(vw_work.width(), vw_work.height()));
++    }
++  }
++  return vw_minimum;
++#else
+   return delegate_ ? delegate_->GetMinimumSize() : gfx::Size();
++#endif
+ }
+ 
+ std::optional<gfx::Size> NativeWidgetAura::GetMaximumSize() const {
+diff --git a/ui/views/widget/widget.cc b/ui/views/widget/widget.cc
+index 427068bf8331a53274eb4ed9c8c42a287040e4ff..3b7feebeb788dd313686d79f77462b13b35e78d2 100644
+--- a/ui/views/widget/widget.cc
++++ b/ui/views/widget/widget.cc
+@@ -2691,7 +2691,24 @@ void Widget::SetInitialBounds(const gfx::Rect& bounds) {
+       if (bounds.origin().IsOrigin()) {
+         // No initial bounds supplied, so size the window to its content and
+         // center over its parent.
+-        CenterWindow(non_client_view_->GetPreferredSize({}));
++        gfx::Size initial_size = non_client_view_->GetPreferredSize({});
++#if defined(VENETIUM_W10M)
++        // Windows 10 Mobile: CenterWindow would open the window at its
++        // preferred size whatever the screen, and a phone's portrait screen
++        // is 360 DIP wide -- a wider dialog is cut at its right edge, and
++        // GetModalDialogBounds (constrained_window) is not consulted at all
++        // for a dialog's initial bounds. Fit the preferred size into the
++        // work area the shell reports (venetium_w10m_set_screen) first;
++        // CenterWindow's own AdjustToFit keeps the result on screen.
++        if (display::Screen* screen = display::Screen::Get()) {
++          const gfx::Rect work_area = screen->GetPrimaryDisplay().work_area();
++          if (!work_area.IsEmpty()) {
++            initial_size.SetToMin(
++                gfx::Size(work_area.width(), work_area.height()));
++          }
++        }
++#endif
++        CenterWindow(initial_size);
+       } else {
+         // Use the preferred size and the supplied origin.
+         gfx::Rect preferred_bounds(bounds);

@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ilya Vysotsky <il.mohoff2016@yandex.ru>
+Date: Fri, 4 Dec 2026 15:00:00 +0800
+Subject: [PATCH] Windows 10 Mobile: a message box no wider than the screen
+
+MessageBoxView's default width (400 DIP) bypasses the dialog-width
+metrics LayoutProvider clamps for the phone (0082): on a 360 DIP wide
+portrait screen the external protocol dialog ("Do you want to open...?")
+stuck out of the screen, its right side cut off. Clamp the message
+box's width to the display's work area less a margin each side, at
+construction and wherever a caller sets the width; the message then
+wraps and the box fits the screen in either orientation.
+---
+ ui/views/controls/message_box_view.cc | 22 ++++++++++++++++++++++
+ 1 file changed, 22 insertions(+)
+
+diff --git a/ui/views/controls/message_box_view.cc b/ui/views/controls/message_box_view.cc
+index ae01bc43c3637c0f6162961dc1e5b1eeccc0661d..105e537c229f9dd98ca101c4faaed10f44ad09c4 100644
+--- a/ui/views/controls/message_box_view.cc
++++ b/ui/views/controls/message_box_view.cc
+@@ -5,6 +5,7 @@
+ #include "ui/views/controls/message_box_view.h"
+ 
+ #include <stddef.h>
++#include <algorithm>
+ 
+ #include <memory>
+ #include <numeric>
+@@ -22,6 +23,7 @@
+ #include "ui/base/clipboard/clipboard.h"
+ #include "ui/base/clipboard/scoped_clipboard_writer.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/display/screen.h"
+ #include "ui/gfx/geometry/insets.h"
+ #include "ui/views/accessibility/accessibility_paint_checks.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+@@ -41,6 +43,19 @@
+ namespace {
+ 
+ constexpr int kDefaultMessageWidth = 400;
++#if defined(VENETIUM_W10M)
++// Windows 10 Mobile: a message box's width, no wider than the screen (the
++// phone's is 360 DIP portrait) less a margin each side, so the dialog
++// fits the screen in either orientation.
++int FitScreen(int width) {
++  display::Screen* screen = display::Screen::Get();
++  if (!screen) {
++    return width;
++  }
++  const int room = screen->GetPrimaryDisplay().work_area().width() - 16;
++  return room > 200 ? std::min(width, room) : width;
++}
++#endif
+ 
+ // Paragraph separators are defined in
+ // http://www.unicode.org/Public/6.0.0/ucd/extracted/DerivedBidiClass.txt
+@@ -106,7 +121,11 @@ MessageBoxView::MessageBoxView(const std::u16string& message,
+     : detect_directionality_(detect_directionality),
+       inter_row_vertical_spacing_(LayoutProvider::Get()->GetDistanceMetric(
+           DISTANCE_RELATED_CONTROL_VERTICAL)),
++#if defined(VENETIUM_W10M)
++      message_width_(FitScreen(kDefaultMessageWidth)) {
++#else
+       message_width_(kDefaultMessageWidth) {
++#endif
+   const LayoutProvider* provider = LayoutProvider::Get();
+ 
+   auto horizontal_insets = GetHorizontalInsets(provider);
+@@ -252,6 +271,9 @@ void MessageBoxView::SetInterRowVerticalSpacing(int spacing) {
+ }
+ 
+ void MessageBoxView::SetMessageWidth(int width) {
++#if defined(VENETIUM_W10M)
++  width = FitScreen(width);
++#endif
+   if (message_width_ == width) {
+     return;
+   }

@@ -12,15 +12,15 @@ closes apps, and Exit would only end the engine under the shell.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
- chrome/browser/ui/toolbar/app_menu_model.cc | 56 ++++++++++++++++++++-
- chrome/browser/ui/toolbar/app_menu_model.h  |  9 ++++
- 2 files changed, 64 insertions(+), 1 deletion(-)
+ chrome/browser/ui/toolbar/app_menu_model.cc | 65 ++++++++++++++++++++-
+ chrome/browser/ui/toolbar/app_menu_model.h  |  9 +++
+ 2 files changed, 73 insertions(+), 1 deletion(-)
 
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index 44cc2b51c48a2249a392de772d898be1688fa719..8222917f2bb9e1b4c644b45c0c373228b6792a78 100644
+index 44cc2b51c48a2249a392de772d898be1688fa719..659f4f394bf6b5266ac159eee874bc218b48ce5e 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -1281,7 +1281,40 @@ bool AppMenuModel::DoesCommandIdDismissMenu(int command_id) const {
+@@ -1281,7 +1281,49 @@ bool AppMenuModel::DoesCommandIdDismissMenu(int command_id) const {
    return command_id != IDC_ZOOM_MINUS && command_id != IDC_ZOOM_PLUS;
  }
  
@@ -40,6 +40,15 @@ index 44cc2b51c48a2249a392de772d898be1688fa719..8222917f2bb9e1b4c644b45c0c373228
 +         command_id == kW10mShellSubmenu;
 +}
 +
++
++// The labels' language follows the application locale: English, or
++// Chinese when the locale is Chinese. The phone's own items have no
++// localization pass through grit, so the two languages are written here.
++std::u16string W10mUi(const char16_t* en, const char16_t* zh) {
++  const std::string locale = l10n_util::GetApplicationLocale(std::string());
++  return locale.rfind("zh", 0) == 0 ? std::u16string(zh)
++                                    : std::u16string(en);
++}
 +}  // namespace
 +
 +// static
@@ -61,7 +70,7 @@ index 44cc2b51c48a2249a392de772d898be1688fa719..8222917f2bb9e1b4c644b45c0c373228
    GlobalError* error =
        GlobalErrorServiceFactory::GetForProfile(browser_->profile())
            ->GetGlobalErrorByMenuItemCommandID(command_id);
-@@ -2006,6 +2039,11 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2006,6 +2048,11 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
  }
  
  bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
@@ -73,7 +82,7 @@ index 44cc2b51c48a2249a392de772d898be1688fa719..8222917f2bb9e1b4c644b45c0c373228
    GlobalError* error =
        GlobalErrorServiceFactory::GetForProfile(browser_->profile())
            ->GetGlobalErrorByMenuItemCommandID(command_id);
-@@ -2322,7 +2360,23 @@ void AppMenuModel::Build() {
+@@ -2322,7 +2369,23 @@ void AppMenuModel::Build() {
        this, IDC_OPTIONS, IDS_SETTINGS,
        features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon);
  
@@ -81,10 +90,10 @@ index 44cc2b51c48a2249a392de772d898be1688fa719..8222917f2bb9e1b4c644b45c0c373228
 +#if defined(VENETIUM_W10M)
 +  {
 +    auto shell = std::make_unique<ui::SimpleMenuModel>(this);
-+    shell->AddItem(kW10mShellCommandFirst, u"About this port");
-+    shell->AddItem(kW10mShellCommandFirst + 1, u"Log");
-+    shell->AddItem(kW10mShellCommandFirst + 2, u"Engine switches (restart)");
-+    shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
++    shell->AddItem(kW10mShellCommandFirst, W10mUi(u"About this port", u"关于此移植版"));
++    shell->AddItem(kW10mShellCommandFirst + 1, W10mUi(u"Log", u"日志"));
++    shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
++    shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
 +    sub_menus_.push_back(std::move(shell));
 +    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile",
 +               sub_menus_.back().get());

@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: WorkBuddy <workbuddy@local>
+Date: Sat, 5 Dec 2026 17:49:41 +0800
+Subject: [PATCH] The phone's menus follow the language chosen in the settings;
+ the rust std finder crosses drives
+
+The web-app menu items repeat the shell submenu's two-language labels
+and read the locale the same way. The rust std rlib finder now keeps
+the absolute rustlib path when the toolchain and the tree live on
+different drives, where os.path.relpath raises.
+---
+ build/rust/std/find_std_rlibs.py                   |  8 +++++++-
+ chrome/browser/ui/toolbar/app_menu_model.cc        |  6 +++++-
+ .../ui/web_applications/web_app_menu_model.cc      | 14 ++++++++++++++
+ 3 files changed, 26 insertions(+), 2 deletions(-)
+
+diff --git a/build/rust/std/find_std_rlibs.py b/build/rust/std/find_std_rlibs.py
+index 80d9156631767e543d1bed11dffce9dccccfe45c..813dbbc5308fde122f4ebaa77f91eddda077f501 100644
+--- a/build/rust/std/find_std_rlibs.py
++++ b/build/rust/std/find_std_rlibs.py
+@@ -65,7 +65,13 @@ def main():
+   # (default argument for os.path.relpath) and rustlib_dir are different. The
+   # workaround is also dereference os.curdir so that the roots are the same for
+   # relative path determination.
+-  rustlib_dir = os.path.relpath(rustlib_dir, os.path.realpath(os.curdir))
++  # Venetium-W10M: the toolchain and the tree may live on different drives
++  # (C:/Users/.../.rustup vs D:/vw/src); os.path.relpath raises ValueError
++  # across mount points on Windows. Keep the absolute path in that case.
++  try:
++    rustlib_dir = os.path.relpath(rustlib_dir, os.path.realpath(os.curdir))
++  except ValueError:
++    pass
+ 
+ 
+   # Copy the rlibs to a predictable location. Whilst we're doing so,
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+index f5623d9b7a02a6bec0a733e0e0e0930668494940..200b14fede278d870007a62ce5b6ab39ea311fed 100644
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -1333,8 +1333,12 @@ bool IsW10mShellCommand(int command_id) {
+ // The labels' language follows the application locale: English, or
+ // Chinese when the locale is Chinese. The phone's own items have no
+ // localization pass through grit, so the two languages are written here.
++// The resolved application locale from the browser process is used, not
++// l10n_util::GetApplicationLocale(""), which on Windows answers with the
++// system UI language (the locale overrides) whenever no pref is given --
++// that would ignore the display language chosen in chrome://settings.
+ std::u16string W10mUi(const char16_t* en, const char16_t* zh) {
+-  const std::string locale = l10n_util::GetApplicationLocale(std::string());
++  const std::string& locale = g_browser_process->GetApplicationLocale();
+   return locale.rfind("zh", 0) == 0 ? std::u16string(zh)
+                                     : std::u16string(en);
+ }
+diff --git a/chrome/browser/ui/web_applications/web_app_menu_model.cc b/chrome/browser/ui/web_applications/web_app_menu_model.cc
+index a9078092f92cd576f3f1503ada684598cb4125fa..19d4b825af576212e80290bab10d1828788db688 100644
+--- a/chrome/browser/ui/web_applications/web_app_menu_model.cc
++++ b/chrome/browser/ui/web_applications/web_app_menu_model.cc
+@@ -11,6 +11,7 @@
+ #include "build/build_config.h"
+ #include "chrome/app/chrome_command_ids.h"
+ #include "chrome/app/vector_icons/vector_icons.h"
++#include "chrome/browser/browser_process.h"
+ #include "chrome/browser/media/router/media_router_feature.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/ui/browser.h"
+@@ -67,6 +68,19 @@ void AddItemWithStringIdAndVectorIcon(ui::SimpleMenuModel* model,
+                                      ui::SimpleMenuModel::kDefaultIconSize));
+ }
+ 
++#if defined(VENETIUM_W10M)
++// The labels' language follows the application locale: English, or
++// Chinese when the locale is Chinese (same helper as app_menu_model.cc).
++// The resolved application locale from the browser process is used: see the
++// note in app_menu_model.cc for why l10n_util::GetApplicationLocale("")
++// would not do on Windows.
++std::u16string W10mUi(const char16_t* en, const char16_t* zh) {
++  const std::string& locale = g_browser_process->GetApplicationLocale();
++  return locale.rfind("zh", 0) == 0 ? std::u16string(zh)
++                                    : std::u16string(en);
++}
++#endif  // defined(VENETIUM_W10M)
++
+ }  // namespace
+ 
+ constexpr int WebAppMenuModel::kUninstallAppCommandId;

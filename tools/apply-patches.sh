@@ -15,6 +15,9 @@
 # $VW_SUPERMIUM (default C:/vw/dl/supermium; tools/fetch-source.sh gets them).
 set -e
 source "$(dirname "$0")/env.sh"
+# git.exe needs normal MSYS path conversion for the /d/... patch paths below;
+# env.sh's MSYS2_ARG_CONV_EXCL=* is only needed for the Windows build tools.
+unset MSYS2_ARG_CONV_EXCL
 SRC="$(cygpath -u "$VW_SRC")"
 VENETIUM="${VW_VENETIUM:-$VW_ROOT/../venetium}"
 SUPERMIUM="$(cygpath -u "${VW_SUPERMIUM:-C:/vw/dl/supermium}")"

@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 # Logs, profiles and builds' output from the phone and this machine
 work/
+# Local Rust build of profiler_builtins (stdbuild/build-rust-std.sh output)
+stdbuild/

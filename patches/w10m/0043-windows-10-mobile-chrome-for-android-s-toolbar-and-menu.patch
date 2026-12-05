@@ -64,10 +64,10 @@ index 6dd4ba2c86008725a05a484a26048fad49a4f0c3..d30b61b26f15324edcd5f2d576a3e864
  }
  }  // namespace features
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index 21f4e89bd696528bed597c5637fd204a5fa926d2..cd9766d92a4bb2f41c326b0ea18e1c21bb53e192 100644
+index 3c4d5b80005c3cb34d1fe72a9c34c657764fc770..61056d9594360b47d9df339cf5d45a10109372fe 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -1306,6 +1306,67 @@ void AppMenuModel::SetW10mShellCommandHandler(
+@@ -1315,6 +1315,67 @@ void AppMenuModel::SetW10mShellCommandHandler(
  }
  #endif  // defined(VENETIUM_W10M)
  
@@ -123,10 +123,10 @@ index 21f4e89bd696528bed597c5637fd204a5fa926d2..cd9766d92a4bb2f41c326b0ea18e1c21
 +
 +  // The app's shell has an About, a log and engine switches of its own.
 +  auto shell = std::make_unique<ui::SimpleMenuModel>(this);
-+  shell->AddItem(kW10mShellCommandFirst, u"About this port");
-+  shell->AddItem(kW10mShellCommandFirst + 1, u"Log");
-+  shell->AddItem(kW10mShellCommandFirst + 2, u"Engine switches (restart)");
-+  shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
++  shell->AddItem(kW10mShellCommandFirst, W10mUi(u"About this port", u"关于此移植版"));
++  shell->AddItem(kW10mShellCommandFirst + 1, W10mUi(u"Log", u"日志"));
++  shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
++  shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
 +  sub_menus_.push_back(std::move(shell));
 +  AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile", sub_menus_.back().get());
 +}
@@ -135,7 +135,7 @@ index 21f4e89bd696528bed597c5637fd204a5fa926d2..cd9766d92a4bb2f41c326b0ea18e1c21
  void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
  #if defined(VENETIUM_W10M)
    if (IsW10mShellCommand(command_id)) {
-@@ -2092,14 +2153,8 @@ void AppMenuModel::Build() {
+@@ -2101,14 +2162,8 @@ void AppMenuModel::Build() {
    DCHECK_EQ(0u, GetItemCount());
  
  #if defined(VENETIUM_W10M)
@@ -152,17 +152,17 @@ index 21f4e89bd696528bed597c5637fd204a5fa926d2..cd9766d92a4bb2f41c326b0ea18e1c21
  #endif
  
    if (app_menu_icon_controller_ &&
-@@ -2371,23 +2426,7 @@ void AppMenuModel::Build() {
+@@ -2380,23 +2435,7 @@ void AppMenuModel::Build() {
        this, IDC_OPTIONS, IDS_SETTINGS,
        features::IsRoundedIconsEnabled() ? kSettingsIcon : kSettingsMenuOldIcon);
  
 -#if defined(VENETIUM_W10M)
 -  {
 -    auto shell = std::make_unique<ui::SimpleMenuModel>(this);
--    shell->AddItem(kW10mShellCommandFirst, u"About this port");
--    shell->AddItem(kW10mShellCommandFirst + 1, u"Log");
--    shell->AddItem(kW10mShellCommandFirst + 2, u"Engine switches (restart)");
--    shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
+-    shell->AddItem(kW10mShellCommandFirst, W10mUi(u"About this port", u"关于此移植版"));
+-    shell->AddItem(kW10mShellCommandFirst + 1, W10mUi(u"Log", u"日志"));
+-    shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
+-    shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
 -    sub_menus_.push_back(std::move(shell));
 -    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile",
 -               sub_menus_.back().get());

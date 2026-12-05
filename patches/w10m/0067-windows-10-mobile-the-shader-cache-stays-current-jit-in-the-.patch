@@ -26,7 +26,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  4 files changed, 42 insertions(+), 7 deletions(-)
 
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index cd9766d92a4bb2f41c326b0ea18e1c21bb53e192..bd4f52d1eacc5b45f4c9b75350cd31af9d944f7f 100644
+index 61056d9594360b47d9df339cf5d45a10109372fe..c91f393a6c71b209ed169fe5b221613eee6292f9 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
 @@ -1287,9 +1287,11 @@ namespace {
@@ -42,7 +42,7 @@ index cd9766d92a4bb2f41c326b0ea18e1c21bb53e192..bd4f52d1eacc5b45f4c9b75350cd31af
  
  bool IsW10mShellCommand(int command_id) {
    return (command_id >= kW10mShellCommandFirst &&
-@@ -1304,6 +1306,11 @@ void AppMenuModel::SetW10mShellCommandHandler(
+@@ -1313,6 +1315,11 @@ void AppMenuModel::SetW10mShellCommandHandler(
      W10mShellCommandHandler handler) {
    g_w10m_shell_command = handler;
  }
@@ -54,15 +54,15 @@ index cd9766d92a4bb2f41c326b0ea18e1c21bb53e192..bd4f52d1eacc5b45f4c9b75350cd31af
  #endif  // defined(VENETIUM_W10M)
  
  #if defined(VENETIUM_W10M)
-@@ -1362,6 +1369,7 @@ void AppMenuModel::BuildPhoneMenu() {
-   shell->AddItem(kW10mShellCommandFirst + 1, u"Log");
-   shell->AddItem(kW10mShellCommandFirst + 2, u"Engine switches (restart)");
-   shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
-+  shell->AddCheckItem(kW10mJitCommand, u"JavaScript JIT (restart)");
+@@ -1371,6 +1378,7 @@ void AppMenuModel::BuildPhoneMenu() {
+   shell->AddItem(kW10mShellCommandFirst + 1, W10mUi(u"Log", u"日志"));
+   shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
+   shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
++  shell->AddCheckItem(kW10mJitCommand, W10mUi(u"JavaScript JIT (restart)", u"JavaScript JIT（重启）"));
    sub_menus_.push_back(std::move(shell));
    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile", sub_menus_.back().get());
  }
-@@ -1369,6 +1377,13 @@ void AppMenuModel::BuildPhoneMenu() {
+@@ -1378,6 +1386,13 @@ void AppMenuModel::BuildPhoneMenu() {
  
  void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
  #if defined(VENETIUM_W10M)
@@ -76,7 +76,7 @@ index cd9766d92a4bb2f41c326b0ea18e1c21bb53e192..bd4f52d1eacc5b45f4c9b75350cd31af
    if (IsW10mShellCommand(command_id)) {
      if (g_w10m_shell_command && command_id != kW10mShellSubmenu) {
        g_w10m_shell_command(command_id - kW10mShellCommandFirst + 1);
-@@ -2072,6 +2087,11 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
+@@ -2081,6 +2096,11 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
  }
  
  bool AppMenuModel::IsCommandIdChecked(int command_id) const {

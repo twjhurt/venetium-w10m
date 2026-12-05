@@ -57,20 +57,20 @@ index bc63a8c7bc33d18558dfa331acb1d1e76167261a..481dde25c6541dc72ee780dbd9e8b6a6
    registry->RegisterBooleanPref(prefs::kShowForwardButton, true,
                                  pref_registration_flags);
 diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
-index 8825acdf08c4cf4e7b0ee6d3a604550166a67012..b05c5138eb968f7690c638daab6d0fe8d1af9fd5 100644
+index 303df8ba3f62717a0dc64e0b938bcad2b490cdbf..0d6c52fe0abbe1042165b1d64778e40a8842e9d4 100644
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -1438,6 +1438,9 @@ void AppMenuModel::BuildPhoneMenu() {
-   shell->AddItem(kW10mShellCommandFirst + 3, u"Copy logs to Pictures");
-   shell->AddCheckItem(kW10mJitCommand, u"JavaScript JIT (restart)");
-   shell->AddCheckItem(kW10mDesktopByDefaultCommand, u"Desktop site by default");
-+  shell->AddCheckItem(kW10mAmoledCommand, u"Black theme (AMOLED)");
+@@ -1447,6 +1447,9 @@ void AppMenuModel::BuildPhoneMenu() {
+   shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
+   shell->AddCheckItem(kW10mJitCommand, W10mUi(u"JavaScript JIT (restart)", u"JavaScript JIT（重启）"));
+   shell->AddCheckItem(kW10mDesktopByDefaultCommand, W10mUi(u"Desktop site by default", u"默认电脑版网站"));
++  shell->AddCheckItem(kW10mAmoledCommand, W10mUi(u"Black theme (AMOLED)", u"黑色主题（AMOLED）"));
 +  shell->AddCheckItem(kW10mHideToolbarCommand,
-+                      u"Hide the toolbar when scrolling");
++                      W10mUi(u"Hide the toolbar when scrolling", u"滚动时隐藏工具栏"));
    sub_menus_.push_back(std::move(shell));
    AddSubMenu(kW10mShellSubmenu, u"Windows 10 Mobile", sub_menus_.back().get());
  }
-@@ -1471,6 +1474,16 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
+@@ -1480,6 +1483,16 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
      }
      return;
    }
@@ -87,7 +87,7 @@ index 8825acdf08c4cf4e7b0ee6d3a604550166a67012..b05c5138eb968f7690c638daab6d0fe8
    if (command_id == kW10mDesktopByDefaultCommand) {
      PrefService* prefs = browser_->profile()->GetPrefs();
      prefs->SetBoolean(w10m::prefs::kDesktopSiteDefault,
-@@ -2213,6 +2226,13 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
+@@ -2222,6 +2235,13 @@ bool AppMenuModel::IsCommandIdChecked(int command_id) const {
      return browser_->profile()->GetPrefs()->GetBoolean(
          w10m::prefs::kDesktopSiteDefault);
    }
@@ -101,7 +101,7 @@ index 8825acdf08c4cf4e7b0ee6d3a604550166a67012..b05c5138eb968f7690c638daab6d0fe8
  #endif
    PrefService* prefs = browser_->profile()->GetPrefs();
    if (command_id == IDC_SHOW_BOOKMARK_BAR) {
-@@ -2245,7 +2265,9 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
+@@ -2254,7 +2274,9 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
  #if defined(VENETIUM_W10M)
    if (IsW10mShellCommand(command_id) || command_id == kW10mAppsCommand ||
        command_id == kW10mAppColorsCommand ||
