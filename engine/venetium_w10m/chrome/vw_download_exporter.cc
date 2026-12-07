@@ -61,15 +61,16 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
   NoteF("download: started from %s (%s)",
         std::string(item->GetURL().host()).c_str(),
         item->GetMimeType().c_str());
-  // The user decides first: the download waits, paused, for the answer. A
-  // site triggering downloads by itself (or a dozen of them from one click)
-  // asks each time -- deciding for all of it is the shell's to grow into.
+  // The user decides first -- but only about the downloads nobody asked
+  // for. A gesture means the user chose this one (a link, save as): to ask
+  // again would be the browser doubting its own user. What a site starts
+  // on its own waits, paused, for the answer.
   const int32_t id = static_cast<int32_t>(item->GetId());
-  item->Pause();
-  confirming_[id] = item;
-  NoteF("download: %d asks before it goes", id);
   const venetium_w10m_events events = VwEngine::Get()->events();
-  if (events.download_confirm) {
+  if (events.download_confirm && !item->HasUserGesture()) {
+    item->Pause();
+    confirming_[id] = item;
+    NoteF("download: %d asks before it goes", id);
     const std::u16string title =
         W10mUi(u"Download this file?", u"要下载此文件吗？");
     const std::u16string download_text = W10mUi(u"Download", u"下载");
@@ -91,9 +92,9 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
         utf8(download_text).c_str(), utf8(cancel_text).c_str(),
         utf8(copy_text).c_str(), utf8(copied_text).c_str());
   } else {
-    // An older shell: go on as before, without asking.
-    item->Resume(true);
-    confirming_.erase(id);
+    // The user chose this download, or an older shell: go on as before,
+    // without asking.
+    NoteF("download: %d goes without asking", id);
   }
   TellActive();
 }
