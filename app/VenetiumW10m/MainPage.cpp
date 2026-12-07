@@ -611,9 +611,11 @@ void MainPage::WireEngineEvents() {
                                   std::wstring downloadText,
                                   std::wstring cancelText,
                                   std::wstring copyText,
-                                  std::wstring copiedText) {
+                                  std::wstring copiedText,
+                                  std::wstring startedText,
+                                  std::wstring cancelledText) {
     ShowDownloadConfirm(id, name, url, title, downloadText, cancelText,
-                        copyText, copiedText);
+                        copyText, copiedText, startedText, cancelledText);
   };
   events.clipboardSet = [](std::wstring text) {
     DataPackage package;
@@ -1133,9 +1135,11 @@ void MainPage::ShowDownloadConfirm(int32_t id, std::wstring const& name,
                                    std::wstring const& downloadText,
                                    std::wstring const& cancelText,
                                    std::wstring const& copyText,
-                                   std::wstring const& copiedText) {
+                                   std::wstring const& copiedText,
+                                   std::wstring const& startedText,
+                                   std::wstring const& cancelledText) {
   DownloadConfirm ask{id, name, url, title, downloadText, cancelText,
-                      copyText, copiedText};
+                      copyText, copiedText, startedText, cancelledText};
   downloadConfirms_.push_back(std::move(ask));
   ShowNextDownloadConfirm();
 }
@@ -1155,6 +1159,15 @@ void MainPage::ShowNextDownloadConfirm() {
     TextBlock name;
     name.Text(hstring(ask.name));
     name.TextWrapping(TextWrapping::Wrap);
+    // The address itself, in small print: the name a site suggests can say
+    // anything; where the download really goes cannot.
+    TextBlock address;
+    address.Text(hstring(ask.url));
+    address.FontSize(13);
+    address.TextWrapping(TextWrapping::Wrap);
+    address.MaxLines(3);
+    address.TextTrimming(TextTrimming::CharacterEllipsis);
+    address.Margin(ThicknessHelper::FromLengths(0, 8, 0, 0));
     // "Copy the link" copies and keeps the dialog up: the user may still
     // download or give it up after seeing the address.
     HyperlinkButton copy;
@@ -1173,6 +1186,7 @@ void MainPage::ShowNextDownloadConfirm() {
     });
     StackPanel stack;
     stack.Children().Append(name);
+    stack.Children().Append(address);
     stack.Children().Append(copy);
     dialog.Content(stack);
     dialog.PrimaryButtonText(hstring(ask.downloadText));
@@ -1187,6 +1201,9 @@ void MainPage::ShowNextDownloadConfirm() {
       download = false;
     }
     page->downloadConfirmUp_ = false;
+    // The answer is told at once, in the same voice as "link copied": the
+    // dialog is gone, and the phone says what became of the download.
+    page->ShowNotice(download ? ask.startedText : ask.cancelledText);
     if (Api().download_decide) Api().download_decide(id, download ? 1 : 0);
     page->ShowNextDownloadConfirm();
   }(this, ask);

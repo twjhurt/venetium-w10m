@@ -272,13 +272,16 @@ typedef struct {
   // venetium_w10m_download_decide(id, 1 to go on or 0 to give it up). The
   // texts are UTF-8, in the application's language (as the phone's menu's):
   // the title, the download and cancel buttons, the copy-the-link button
-  // and what a tap on it reports. name is the file the site suggests; url
-  // is what copying takes (a plain address; links that expire or replay a
-  // form may not work afterwards).
+  // and what a tap on it reports, then what the two buttons report when
+  // tapped. name is the file the site suggests; url is what copying takes
+  // and what the dialog shows (a plain address; links that expire or
+  // replay a form may not work afterwards). "Save as" never asks: the
+  // user has already chosen to download, and chose where.
   void (*download_confirm)(int32_t id, const char* name, const char* url,
                            const char* title, const char* download_text,
                            const char* cancel_text, const char* copy_text,
-                           const char* copied_text);
+                           const char* copied_text, const char* started_text,
+                           const char* cancelled_text);
 } venetium_w10m_events;
 
 VW_EXPORT void venetium_w10m_set_event_sink(const venetium_w10m_events* sink);

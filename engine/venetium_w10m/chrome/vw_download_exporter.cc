@@ -61,13 +61,17 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
   NoteF("download: started from %s (%s)",
         std::string(item->GetURL().host()).c_str(),
         item->GetMimeType().c_str());
-  // The user decides first -- but only about the downloads nobody asked
-  // for. A gesture means the user chose this one (a link, save as): to ask
-  // again would be the browser doubting its own user. What a site starts
-  // on its own waits, paused, for the answer.
+  // The user decides first -- except when the user has already decided:
+  // "save as" (the page's save menu, the context menu's save link or image)
+  // names a place and says go in one act, and asking again would be the
+  // browser doubting its own user. Everything else -- a tapped link, a
+  // page's script, a redirect -- waits, paused, for the answer.
   const int32_t id = static_cast<int32_t>(item->GetId());
   const venetium_w10m_events events = VwEngine::Get()->events();
-  if (events.download_confirm && !item->HasUserGesture()) {
+  const bool save_as = item->IsSavePackageDownload() ||
+                       item->GetDownloadSource() ==
+                           download::DownloadSource::CONTEXT_MENU;
+  if (events.download_confirm && !save_as) {
     item->Pause();
     confirming_[id] = item;
     NoteF("download: %d asks before it goes", id);
@@ -77,6 +81,10 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
     const std::u16string cancel_text = W10mUi(u"Cancel", u"取消");
     const std::u16string copy_text = W10mUi(u"Copy link", u"拷贝链接");
     const std::u16string copied_text = W10mUi(u"Link copied", u"链接已拷贝");
+    const std::u16string started_text =
+        W10mUi(u"Download started", u"已开始下载");
+    const std::u16string cancelled_text =
+        W10mUi(u"Download cancelled", u"已取消下载");
     // GetSuggestedFilename() is already UTF-8. The interface texts are
     // UTF-16: UTF16ToUTF8 encodes the Chinese buttons properly -- a plain
     // byte copy would truncate every character into noise.
@@ -90,7 +98,8 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
     events.download_confirm(
         id, name_utf8.c_str(), url_utf8.c_str(), utf8(title).c_str(),
         utf8(download_text).c_str(), utf8(cancel_text).c_str(),
-        utf8(copy_text).c_str(), utf8(copied_text).c_str());
+        utf8(copy_text).c_str(), utf8(copied_text).c_str(),
+        utf8(started_text).c_str(), utf8(cancelled_text).c_str());
   } else {
     // The user chose this download, or an older shell: go on as before,
     // without asking.

@@ -119,12 +119,14 @@ struct Events {
   std::function<void(int32_t kind)> deviceAccess;
   // A new download asks the user: answer with downloadDecide(id, true to
   // download, false to give it up). The texts come in the application's
-  // language. url is what "copy the link" (copyText) copies; copiedText is
-  // what a tap on it reports.
+  // language. url is what the dialog shows and what "copy the link"
+  // (copyText) copies; copiedText is what a tap on it reports; startedText
+  // and cancelledText are what the two buttons report when tapped.
   std::function<void(int32_t id, std::wstring name, std::wstring url,
                      std::wstring title, std::wstring downloadText,
                      std::wstring cancelText, std::wstring copyText,
-                     std::wstring copiedText)>
+                     std::wstring copiedText, std::wstring startedText,
+                     std::wstring cancelledText)>
       downloadConfirm;
   // venetium_w10m_run returned: the engine has ended, for good.
   std::function<void(int32_t code)> engineStopped;
@@ -196,7 +198,9 @@ class EngineHost {
   static void OnDownloadConfirm(int32_t id, const char* name, const char* url,
                                 const char* title, const char* download_text,
                                 const char* cancel_text, const char* copy_text,
-                                const char* copied_text);
+                                const char* copied_text,
+                                const char* started_text,
+                                const char* cancelled_text);
 
   HMODULE module_ = nullptr;
   Api api_;

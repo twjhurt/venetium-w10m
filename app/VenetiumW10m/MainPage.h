@@ -76,7 +76,9 @@ class MainPage {
                            std::wstring const& downloadText,
                            std::wstring const& cancelText,
                            std::wstring const& copyText,
-                           std::wstring const& copiedText);
+                           std::wstring const& copiedText,
+                           std::wstring const& startedText,
+                           std::wstring const& cancelledText);
   void ShowNextDownloadConfirm();
   struct DownloadConfirm {
     int32_t id = 0;
@@ -87,6 +89,8 @@ class MainPage {
     std::wstring cancelText;
     std::wstring copyText;
     std::wstring copiedText;
+    std::wstring startedText;
+    std::wstring cancelledText;
   };
   std::vector<DownloadConfirm> downloadConfirms_;
   bool downloadConfirmUp_ = false;

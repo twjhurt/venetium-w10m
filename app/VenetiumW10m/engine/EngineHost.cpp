@@ -334,14 +334,18 @@ void EngineHost::OnDownloadConfirm(int32_t id, const char* name,
                                    const char* download_text,
                                    const char* cancel_text,
                                    const char* copy_text,
-                                   const char* copied_text) {
+                                   const char* copied_text,
+                                   const char* started_text,
+                                   const char* cancelled_text) {
   Get().Post([id, name = Widen(name), url = Widen(url), title = Widen(title),
               download_text = Widen(download_text),
               cancel_text = Widen(cancel_text), copy_text = Widen(copy_text),
-              copied_text = Widen(copied_text)]() {
+              copied_text = Widen(copied_text), started_text = Widen(started_text),
+              cancelled_text = Widen(cancelled_text)]() {
     if (Get().events_.downloadConfirm) {
       Get().events_.downloadConfirm(id, name, url, title, download_text,
-                                    cancel_text, copy_text, copied_text);
+                                    cancel_text, copy_text, copied_text,
+                                    started_text, cancelled_text);
     }
   });
 }
