@@ -268,6 +268,17 @@ typedef struct {
   // still to be given: the shell asks for it -- or, when it was turned off,
   // opens the setting -- and answers with venetium_w10m_device_access_reply.
   void (*device_access)(int32_t kind);
+  // A new download asks the user. The item waits, paused, for the answer:
+  // venetium_w10m_download_decide(id, 1 to go on or 0 to give it up). The
+  // texts are UTF-8, in the application's language (as the phone's menu's):
+  // the title, the download and cancel buttons, the copy-the-link button
+  // and what a tap on it reports. name is the file the site suggests; url
+  // is what copying takes (a plain address; links that expire or replay a
+  // form may not work afterwards).
+  void (*download_confirm)(int32_t id, const char* name, const char* url,
+                           const char* title, const char* download_text,
+                           const char* cancel_text, const char* copy_text,
+                           const char* copied_text);
 } venetium_w10m_events;
 
 VW_EXPORT void venetium_w10m_set_event_sink(const venetium_w10m_events* sink);
@@ -289,6 +300,8 @@ VW_EXPORT void venetium_w10m_media_button(int32_t button);
 // The phone's consent for a device_access kind: allowed 1 or 0.
 VW_EXPORT void venetium_w10m_device_access_reply(int32_t kind,
                                                  int32_t allowed);
+// The user's answer to a download_confirm: 1 download, 0 give it up.
+VW_EXPORT void venetium_w10m_download_decide(int32_t id, int32_t download);
 
 #ifdef __cplusplus
 }  // extern "C"

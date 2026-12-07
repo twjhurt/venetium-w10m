@@ -22,6 +22,7 @@
 #include "venetium_w10m/browser/vw_platform.h"
 #include "venetium_w10m/browser/vw_tab.h"
 #include "venetium_w10m/chrome/vw_device_access.h"
+#include "venetium_w10m/chrome/vw_download_exporter.h"
 #include "venetium_w10m/chrome/vw_media_controls.h"
 #include "venetium_w10m/chrome/vw_web_apps.h"
 #include "venetium_w10m/common/vw_log.h"
@@ -407,6 +408,14 @@ VW_EXPORT void venetium_w10m_device_access_reply(int32_t kind,
         venetium_w10m::device_access::Answered(kind, allowed);
       },
       kind, allowed != 0));
+}
+
+VW_EXPORT void venetium_w10m_download_decide(int32_t id, int32_t download) {
+  Post(base::BindOnce(
+      [](int32_t id, int32_t download, VwBrowser* browser) {
+        venetium_w10m::VwDownloadExporter::Decide(id, download);
+      },
+      id, download));
 }
 
 }  // extern "C"

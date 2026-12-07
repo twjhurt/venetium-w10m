@@ -68,6 +68,28 @@ class MainPage {
   void SetFullscreen(bool on);
   void ShowDialog(int32_t id, int32_t kind, std::wstring const& message,
                   std::wstring const& defaultText);
+  // A new download asks the user (the engine has paused it): one dialog at
+  // a time, further ones wait in line. "Copy the link" copies and stays up,
+  // so the user can still choose to download or give it up.
+  void ShowDownloadConfirm(int32_t id, std::wstring const& name,
+                           std::wstring const& url, std::wstring const& title,
+                           std::wstring const& downloadText,
+                           std::wstring const& cancelText,
+                           std::wstring const& copyText,
+                           std::wstring const& copiedText);
+  void ShowNextDownloadConfirm();
+  struct DownloadConfirm {
+    int32_t id = 0;
+    std::wstring name;
+    std::wstring url;
+    std::wstring title;
+    std::wstring downloadText;
+    std::wstring cancelText;
+    std::wstring copyText;
+    std::wstring copiedText;
+  };
+  std::vector<DownloadConfirm> downloadConfirms_;
+  bool downloadConfirmUp_ = false;
   void PinAppTile(std::wstring id, std::wstring name, std::wstring icon);
   // Asks for the folder downloads are to go to; |then| hears it (nullptr
   // when none was picked).

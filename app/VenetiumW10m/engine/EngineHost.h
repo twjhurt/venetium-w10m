@@ -62,6 +62,7 @@ struct Api {
   decltype(&venetium_w10m_clipboard_phone_text) clipboard_phone_text = nullptr;
   decltype(&venetium_w10m_media_button) media_button = nullptr;
   decltype(&venetium_w10m_device_access_reply) device_access_reply = nullptr;
+  decltype(&venetium_w10m_download_decide) download_decide = nullptr;
   decltype(&venetium_w10m_set_panel) set_panel = nullptr;
   decltype(&venetium_w10m_presenting) presenting = nullptr;
   decltype(&venetium_w10m_presented_frames) presented_frames = nullptr;
@@ -116,6 +117,15 @@ struct Events {
   // A site may use the camera (1), the microphone (2) or the location (3):
   // the phone's consent for the app is to be asked for.
   std::function<void(int32_t kind)> deviceAccess;
+  // A new download asks the user: answer with downloadDecide(id, true to
+  // download, false to give it up). The texts come in the application's
+  // language. url is what "copy the link" (copyText) copies; copiedText is
+  // what a tap on it reports.
+  std::function<void(int32_t id, std::wstring name, std::wstring url,
+                     std::wstring title, std::wstring downloadText,
+                     std::wstring cancelText, std::wstring copyText,
+                     std::wstring copiedText)>
+      downloadConfirm;
   // venetium_w10m_run returned: the engine has ended, for good.
   std::function<void(int32_t code)> engineStopped;
 };
@@ -183,6 +193,10 @@ class EngineHost {
                            const char* artist, const char* album,
                            const char* artwork, int32_t buttons);
   static void OnDeviceAccess(int32_t kind);
+  static void OnDownloadConfirm(int32_t id, const char* name, const char* url,
+                                const char* title, const char* download_text,
+                                const char* cancel_text, const char* copy_text,
+                                const char* copied_text);
 
   HMODULE module_ = nullptr;
   Api api_;

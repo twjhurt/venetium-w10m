@@ -27,6 +27,10 @@ class VwDownloadExporter : public content::DownloadManager::Observer,
   // manager goes down.
   static void Watch(content::DownloadManager* manager);
 
+  // The user answered a download_confirm: 1 download, 0 give it up. The
+  // answers come back on the browser UI thread (venetium_w10m_download_decide).
+  static void Decide(int32_t id, int32_t download);
+
   VwDownloadExporter(const VwDownloadExporter&) = delete;
   VwDownloadExporter& operator=(const VwDownloadExporter&) = delete;
 
@@ -61,6 +65,11 @@ class VwDownloadExporter : public content::DownloadManager::Observer,
     int danger = 0;
   };
   std::map<download::DownloadItem*, Said> watched_;
+
+  // The downloads waiting for the user's answer (paused, so nothing moves
+  // until it comes), with the id the shell knows them by. The items answer
+  // for themselves in Decide().
+  static std::map<int32_t, raw_ptr<download::DownloadItem>> confirming_;
 };
 
 }  // namespace venetium_w10m

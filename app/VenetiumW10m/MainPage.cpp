@@ -606,6 +606,15 @@ void MainPage::WireEngineEvents() {
     // to start.
     ShowNotice(L"Downloading " + name);
   };
+  events.downloadConfirm = [this](int32_t id, std::wstring name,
+                                  std::wstring url, std::wstring title,
+                                  std::wstring downloadText,
+                                  std::wstring cancelText,
+                                  std::wstring copyText,
+                                  std::wstring copiedText) {
+    ShowDownloadConfirm(id, name, url, title, downloadText, cancelText,
+                        copyText, copiedText);
+  };
   events.clipboardSet = [](std::wstring text) {
     DataPackage package;
     package.SetText(hstring(text));
@@ -1116,6 +1125,71 @@ void MainPage::ShowDialog(int32_t id, int32_t kind, std::wstring const& message,
         input ? Narrow(std::wstring(input.Text())) : std::string();
     if (Api().dialog_reply) Api().dialog_reply(id, accepted ? 1 : 0, text.c_str());
   }(this, id, kind, message, defaultText);
+}
+
+void MainPage::ShowDownloadConfirm(int32_t id, std::wstring const& name,
+                                   std::wstring const& url,
+                                   std::wstring const& title,
+                                   std::wstring const& downloadText,
+                                   std::wstring const& cancelText,
+                                   std::wstring const& copyText,
+                                   std::wstring const& copiedText) {
+  DownloadConfirm ask{id, name, url, title, downloadText, cancelText,
+                      copyText, copiedText};
+  downloadConfirms_.push_back(std::move(ask));
+  ShowNextDownloadConfirm();
+}
+
+void MainPage::ShowNextDownloadConfirm() {
+  // ContentDialog shows one at a time: the next download's question waits
+  // in line until this one has had its answer.
+  if (downloadConfirmUp_ || downloadConfirms_.empty()) {
+    return;
+  }
+  DownloadConfirm ask = downloadConfirms_.front();
+  downloadConfirms_.erase(downloadConfirms_.begin());
+  downloadConfirmUp_ = true;
+  [](MainPage* page, DownloadConfirm ask) -> winrt::fire_and_forget {
+    ContentDialog dialog;
+    dialog.Title(box_value(hstring(ask.title)));
+    TextBlock name;
+    name.Text(hstring(ask.name));
+    name.TextWrapping(TextWrapping::Wrap);
+    // "Copy the link" copies and keeps the dialog up: the user may still
+    // download or give it up after seeing the address.
+    HyperlinkButton copy;
+    copy.Content(box_value(hstring(ask.copyText)));
+    copy.Margin(ThicknessHelper::FromLengths(0, 12, 0, 0));
+    copy.Click([page, url = ask.url, copied = ask.copiedText](auto&&,
+                                                              auto&&) {
+      DataPackage package;
+      package.SetText(hstring(url));
+      try {
+        Clipboard::SetContent(package);
+        page->ShowNotice(copied);
+      } catch (winrt::hresult_error const& e) {
+        Log::Write(L"clipboard: set failed", std::wstring(e.message()));
+      }
+    });
+    StackPanel stack;
+    stack.Children().Append(name);
+    stack.Children().Append(copy);
+    dialog.Content(stack);
+    dialog.PrimaryButtonText(hstring(ask.downloadText));
+    dialog.SecondaryButtonText(hstring(ask.cancelText));
+    const int32_t id = ask.id;
+    bool download = false;
+    try {
+      download = co_await dialog.ShowAsync() == ContentDialogResult::Primary;
+    } catch (winrt::hresult_error const&) {
+      // Another dialog (a page's alert) got there first: this download is
+      // given up, as if the user had said no.
+      download = false;
+    }
+    page->downloadConfirmUp_ = false;
+    if (Api().download_decide) Api().download_decide(id, download ? 1 : 0);
+    page->ShowNextDownloadConfirm();
+  }(this, ask);
 }
 
 void MainPage::AskDeviceAccess(int32_t kind) {

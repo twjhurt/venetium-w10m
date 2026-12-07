@@ -132,6 +132,7 @@ bool EngineHost::Load(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher
   VW_RESOLVE(clipboard_phone_text);
   VW_RESOLVE(media_button);
   VW_RESOLVE(device_access_reply);
+  VW_RESOLVE(download_decide);
   VW_RESOLVE(set_panel);
   VW_RESOLVE(presenting);
   VW_RESOLVE(presented_frames);
@@ -159,6 +160,7 @@ bool EngineHost::Load(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher
       &EngineHost::OnOpenPath,     &EngineHost::OnDownloadStarted,
       &EngineHost::OnPinApp,      &EngineHost::OnDownloadsActive,
       &EngineHost::OnMediaState,  &EngineHost::OnDeviceAccess,
+      &EngineHost::OnDownloadConfirm,
   };
   if (api_.set_event_sink) {
     api_.set_event_sink(&kEvents);
@@ -324,6 +326,23 @@ void EngineHost::OnMediaState(int32_t state, const char* title,
 void EngineHost::OnDeviceAccess(int32_t kind) {
   Get().Post([kind]() {
     if (Get().events_.deviceAccess) Get().events_.deviceAccess(kind);
+  });
+}
+
+void EngineHost::OnDownloadConfirm(int32_t id, const char* name,
+                                   const char* url, const char* title,
+                                   const char* download_text,
+                                   const char* cancel_text,
+                                   const char* copy_text,
+                                   const char* copied_text) {
+  Get().Post([id, name = Widen(name), url = Widen(url), title = Widen(title),
+              download_text = Widen(download_text),
+              cancel_text = Widen(cancel_text), copy_text = Widen(copy_text),
+              copied_text = Widen(copied_text)]() {
+    if (Get().events_.downloadConfirm) {
+      Get().events_.downloadConfirm(id, name, url, title, download_text,
+                                    cancel_text, copy_text, copied_text);
+    }
   });
 }
 
