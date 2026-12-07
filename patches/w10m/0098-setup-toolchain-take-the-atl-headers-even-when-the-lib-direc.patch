@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Mon, 7 Dec 2026 22:34:20 +0800
+Subject: [PATCH] setup_toolchain: take the ATL headers even when the lib
+ directory is absent (Chromium throws its own)
+
+---
+ build/toolchain/win/setup_toolchain.py | 9 ++++++---
+ 1 file changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/build/toolchain/win/setup_toolchain.py b/build/toolchain/win/setup_toolchain.py
+index 1235d4746c0279045203ea6062f63a4c4e61c2ca..1b66802b4a7ee1330d37692e0758f28117897335 100644
+--- a/build/toolchain/win/setup_toolchain.py
++++ b/build/toolchain/win/setup_toolchain.py
+@@ -126,21 +126,24 @@ def _AddAtlMfcDirs(variables, cpu):
+   # Windows accessibility code need ATL. VW_ATLMFC_DIR names another
+   # toolset's atlmfc (VS 2017's 14.16 has 32-bit ARM ATL libraries); its
+   # include and lib directories go on INCLUDE and LIB when the toolset's own
+-  # are missing.
++  # are missing. Chromium builds its own AtlThrow (_ATL_CUSTOM_THROW), so a
++  # host toolchain whose lib has no directory of its own (the x64 of a
++  # directory kept only for ARM32) still takes the headers: only the lib
++  # waits for a directory of its own.
+   atlmfc = os.environ.get('VW_ATLMFC_DIR')
+   if not atlmfc or re.search(r'(?im)^include=.*atlmfc', variables):
+     return variables
+   include = os.path.join(atlmfc, 'include')
+   lib = os.path.join(atlmfc, 'lib', {'x64': 'x64', 'x86': 'x86',
+                                      'arm': 'arm', 'arm64': 'arm64'}[cpu])
+-  if not os.path.isdir(include) or not os.path.isdir(lib):
++  if not os.path.isdir(include):
+     return variables
+   out = []
+   for line in variables.splitlines():
+     low = line.lower()
+     if low.startswith('include='):
+       line = line.rstrip(';') + ';' + include
+-    elif low.startswith('lib='):
++    elif low.startswith('lib=') and os.path.isdir(lib):
+       line = line.rstrip(';') + ';' + lib
+     out.append(line)
+   return chr(10).join(out)
