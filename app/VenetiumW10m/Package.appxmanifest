@@ -25,7 +25,7 @@
   <Identity
       Name="Venetium"
       Publisher="CN=Computershik"
-      Version="150.7871.222.109"
+      Version="150.7871.222.110"
       ProcessorArchitecture="arm" />
 
   <mp:PhoneIdentity
@@ -126,5 +126,9 @@
     <DeviceCapability Name="webcam" />
     <DeviceCapability Name="microphone" />
     <DeviceCapability Name="location" />
+    <!-- "Use a security key from another device": without this the engine's
+         BluetoothAdapterWinrt sees no radio at all and never hears the
+         phone's caBLE advert after scanning the QR code. -->
+    <DeviceCapability Name="bluetooth" />
   </Capabilities>
 </Package>
