@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Tue, 8 Dec 2026 12:39:42 +0800
+Subject: [PATCH] a clamped bubble hands the capped header's space to its
+ content, budget exact
+
+---
+ ui/views/bubble/bubble_frame_view.cc | 48 ++++++++++++++++++++++++----
+ 1 file changed, 41 insertions(+), 7 deletions(-)
+
+diff --git a/ui/views/bubble/bubble_frame_view.cc b/ui/views/bubble/bubble_frame_view.cc
+index 4819542acfe75ffb3a375607e91f3f9d8774c110..487edac11e0f001c610e714cba3a6899ede573d8 100644
+--- a/ui/views/bubble/bubble_frame_view.cc
++++ b/ui/views/bubble/bubble_frame_view.cc
+@@ -629,15 +629,32 @@ void BubbleFrameView::Layout(PassKey) {
+   // Lay out the header.
+   gfx::Rect header_rect = contents_bounds;
+   header_rect.set_height(GetHeaderHeightForFrameWidth(contents_bounds.width()));
++  int vw_header_shown = header_rect.height();
+ #if defined(VENETIUM_W10M)
+-  // A clamped bubble's header yields to the content: keep room for the
+-  // title, the field rows, the buttons and the footnote (280 DIP covers the
+-  // save-password page with margins). Capping here -- in Layout only -- so
+-  // the preferred-size paths (GetClientInsetsForFrameWidth) keep seeing the
+-  // full header and the clamp decision stays stable.
++  // A clamped bubble's header yields to the content: the field rows get
++  // their full need first, and only what remains may go to the illustration
++  // -- down to nothing. The budget is exact: everything that is not the
++  // client view -- the title, the outer margins, the footnote -- is
++  // subtracted too, not just the client's own height. Capping here, in
++  // Layout only: the preferred-size paths keep seeing the full header, which
++  // keeps the clamp decision in GetUpdatedWindowBounds stable.
+   if (vw_height_cap_ > 0 && header_rect.height() > 0) {
+-    header_rect.set_height(
+-        std::min(header_rect.height(), std::max(0, vw_height_cap_ - 280)));
++    const int vw_header_full = header_rect.height();
++    const int vw_width = contents_bounds.width();
++    const gfx::Insets vw_insets = GetClientInsetsForFrameWidth(vw_width);
++    int vw_budget = vw_header_full;
++    if (ClientView* vw_client =
++            GetWidget()->non_client_view()->client_view()) {
++      int vw_need = vw_client->GetHeightForWidth(
++          std::max(1, vw_width - vw_insets.width()));
++      if (footnote_container_ && footnote_container_->GetVisible()) {
++        vw_need += footnote_container_->GetHeightForWidth(vw_width);
++      }
++      vw_budget = contents_bounds.height() - vw_insets.height() +
++                  vw_header_full - vw_need;
++    }
++    vw_header_shown = std::max(0, std::min(vw_header_full, vw_budget));
++    header_rect.set_height(vw_header_shown);
+   }
+ #endif
+   if (header_rect.height() > 0) {
+@@ -713,6 +730,23 @@ void BubbleFrameView::Layout(PassKey) {
+ 
+   // Lay out the client view.
+   LayoutSuperclass<FrameView>(this);
++#if defined(VENETIUM_W10M)
++  // Hand the space a capped header gave up to the client view: the frame's
++  // own client bounds still reserve the full header (the preferred-size
++  // paths must stay stable), so the freed strip is widened onto the client
++  // view here -- that is where the field rows live.
++  const int vw_header_full =
++      GetHeaderHeightForFrameWidth(contents_bounds.width());
++  const int vw_freed = vw_header_full - vw_header_shown;
++  if (vw_freed > 0) {
++    if (ClientView* vw_client = GetWidget()->client_view()) {
++      gfx::Rect vw_rect = GetBoundsForClientView();
++      vw_rect.set_y(vw_rect.y() - vw_freed);
++      vw_rect.set_height(vw_rect.height() + vw_freed);
++      vw_client->SetBoundsRect(vw_rect);
++    }
++  }
++#endif
+ }
+ 
+ void BubbleFrameView::OnThemeChanged() {
