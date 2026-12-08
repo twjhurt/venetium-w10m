@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0097` and the shell's changes):
+(`patches/w10m/0095`–`0098` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -35,7 +35,18 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   fixed width, and rotation works either way.
 - **Build helpers tolerate the local toolchain**: midl's equivalent tlb is a
   warning; icacls's GBK output decodes fault-tolerantly; the Rust std finder
-  keeps the absolute path across drives.
+  keeps the absolute path across drives; the ATL headers are taken without a
+  lib directory (Chromium throws its own, no atls.lib needed).
+- **A download confirmation dialog**: every download but a "save as" (the
+  context menu's save link or image, the page's save) asks first --
+  Download / Cancel / Copy link, with the full link in small print under the
+  file name (a name can lie; an address cannot). The answer is reported at
+  once -- "Download started" / "Download cancelled" -- in the same voice as
+  "Link copied". The texts follow the interface language (English/Chinese).
+- **The ad blocker's list ships in the package**: EasyList and EasyPrivacy's
+  converted `filters.dat` now comes with the appx (before, it had to be
+  built with `tools/build-filters.sh` separately), so blocking works out of
+  the box and the per-site toggle is of use.
 
 ## What it does
 
