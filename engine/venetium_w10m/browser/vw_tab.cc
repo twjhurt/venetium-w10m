@@ -24,6 +24,8 @@
 #include "venetium_w10m/browser/vw_dialogs.h"
 #include "venetium_w10m/browser/vw_download_delegate.h"
 #include "venetium_w10m/browser/vw_engine.h"
+#include "venetium_w10m/browser/vw_platform.h"
+#include "venetium_w10m/browser/vw_web_modal_dialogs.h"
 #include "venetium_w10m/common/vw_log.h"
 #include "venetium_w10m/common/vw_user_agent.h"
 
@@ -201,6 +203,9 @@ void VwTab::Discard() {
   browser_->dialogs()->ForgetContents(contents_.get());
   contents_->SetDelegate(nullptr);
   Observe(nullptr);
+  // The replacement carries the web-modal dialogs' manager too (it is bare
+  // out of WebContents::Create; see vw_web_modal_dialogs.h).
+  InstallWebModalDialogs(empty.get(), browser_->platform()->root());
   // The page goes here: its frames, layers and tiles with the WebContents,
   // its documents and scripts at the renderer's next full collection.
   contents_ = std::move(empty);
