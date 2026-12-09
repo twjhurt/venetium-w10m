@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0102` and the shell's changes):
+(`patches/w10m/0095`–`0105` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -57,6 +57,17 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   converted `filters.dat` now comes with the appx (before, it had to be
   built with `tools/build-filters.sh` separately), so blocking works out of
   the box and the per-site toggle is of use.
+- **The passkey QR sheet fits the screen**: the "Use a phone or tablet with
+  a built-in security key" sign-in sheet scrolls when its content is taller
+  than the screen, and the QR code itself scales down to the room the
+  dialog actually shows (it never grows past the dialog's visible height),
+  so the code stays scannable on landscape phones.
+- **No window grows past the screen**: a last bounds gate in aura's
+  `Window::SetBounds` keeps every window inside the root's room, catching
+  the dialogs the earlier clamps could not reach. A window whose parent
+  chain has not reached a root yet is left alone -- which is what lets the
+  certificate viewer (`chrome://certificate-viewer`, *View certificate* in
+  site info) open instead of quitting the app.
 
 ## What it does
 
