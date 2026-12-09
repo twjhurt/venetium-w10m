@@ -1,0 +1,139 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vw <vw@localhost>
+Date: Wed, 9 Dec 2026 13:48:37 +0800
+Subject: [PATCH] the passkey qr sheet scrolls and its qr code scales into the
+ room
+
+---
+ .../authenticator_qr_centered_view.cc         | 42 +++++++++++++++++++
+ .../authenticator_request_sheet_view.cc       | 27 +++++++++++-
+ 2 files changed, 68 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc b/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
+index 01ae5f723e1b39687396bbc9f046c284f1dc5a8a..5fd7f9d51304806510f650002923517c02ac15e6 100644
+--- a/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
++++ b/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
+@@ -30,6 +30,44 @@ namespace {
+ constexpr int kQrCodeMargin = 40;
+ constexpr int kQrCodeImageSize = 240;
+ 
++#if defined(VENETIUM_W10M)
++// Windows 10 Mobile: the clamped dialog (patch 0096) can hand this view less
++// than its preferred 280 DIP, and an ImageView crops rather than scales, so
++// the QR code ran off the screen in landscape. Paint time is the first time
++// the allotted bounds are real: scale the code into them, whole, instead of
++// letting the parent clip it. Only shrinking -- a taller allotment keeps the
++// born size, so nothing jitters.
++class VwAdaptiveQrImageView : public views::ImageView {
++  METADATA_HEADER(VwAdaptiveQrImageView, views::ImageView)
++
++ public:
++  VwAdaptiveQrImageView() = default;
++
++  void OnPaint(gfx::Canvas* canvas) override {
++    vw_full_size_.SetToMax(GetImageSize());
++    const int vw_allotted =
++        parent() ? parent()->height() : height() + kQrCodeMargin;
++    const int vw_usable = vw_allotted - kQrCodeMargin;
++    if (vw_usable > 0 && vw_usable < vw_full_size_.height()) {
++      const gfx::Size vw_scaled = gfx::ScaleToRoundedSize(
++          vw_full_size_,
++          static_cast<float>(vw_usable) / vw_full_size_.height());
++      if (GetImageSize() != vw_scaled) {
++        SetImageSize(vw_scaled);
++      }
++    }
++    views::ImageView::OnPaint(canvas);
++  }
++
++ private:
++  // The largest size the image ever had -- the one it was born with.
++  gfx::Size vw_full_size_;
++};
++
++BEGIN_METADATA(VwAdaptiveQrImageView)
++END_METADATA
++#endif  // VENETIUM_W10M
++
+ }  // namespace
+ 
+ AuthenticatorQrCenteredView::AuthenticatorQrCenteredView(
+@@ -40,7 +78,11 @@ AuthenticatorQrCenteredView::AuthenticatorQrCenteredView(
+   layout->set_main_axis_alignment(views::BoxLayout::MainAxisAlignment::kCenter);
+   layout->set_cross_axis_alignment(
+       views::BoxLayout::CrossAxisAlignment::kCenter);
++#if defined(VENETIUM_W10M)
++  qr_code_image_ = AddChildViewAt(std::make_unique<VwAdaptiveQrImageView>(), 0);
++#else
+   qr_code_image_ = AddChildViewAt(std::make_unique<views::ImageView>(), 0);
++#endif
+   qr_code_image_->SetHorizontalAlignment(views::ImageView::Alignment::kCenter);
+   qr_code_image_->SetVerticalAlignment(views::ImageView::Alignment::kCenter);
+   qr_code_image_->SetImageSize(qrCodeImageSize());
+diff --git a/chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.cc b/chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.cc
+index a462df6164efcddc18eeb34a6ad7feb412b9f8b6..bad205f046af653b2ee98c47ad0f961cdb6e59e9 100644
+--- a/chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.cc
++++ b/chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.h"
+ 
+ #include <cstdint>
++#include <limits>
+ #include <memory>
+ #include <optional>
+ #include <string>
+@@ -39,6 +40,7 @@
+ #include "ui/views/controls/image_view.h"
+ #include "ui/views/controls/label.h"
+ #include "ui/views/controls/progress_bar.h"
++#include "ui/views/controls/scroll_view.h"
+ #include "ui/views/layout/box_layout.h"
+ #include "ui/views/layout/layout_provider.h"
+ #include "ui/views/style/typography.h"
+@@ -91,14 +93,24 @@ void AuthenticatorRequestSheetView::ReInitChildViews() {
+   // No need to add further spacing between the upper and lower half. The image
+   // is designed to fill the dialog's top half without any border/margins, and
+   // the |lower_half| will already contain the standard dialog borders.
+-  SetLayoutManager(std::make_unique<BoxLayout>(
++  auto* vw_layout = SetLayoutManager(std::make_unique<BoxLayout>(
+       BoxLayout::Orientation::kVertical, gfx::Insets(),
+       0 /* between_child_spacing */));
+ 
+   std::unique_ptr<views::View> upper_half = CreateIllustrationWithOverlays();
+   std::unique_ptr<views::View> lower_half = CreateContentsBelowIllustration();
++  views::View* vw_lower = lower_half.get();
+   AddChildView(std::move(upper_half));
+   AddChildView(std::move(lower_half));
++#if defined(VENETIUM_W10M)
++  // Windows 10 Mobile: the dialog is clamped to the work area (patch 0096),
++  // which hands the sheet less than its preferred height. Yield the room to
++  // the buttons and scroll here, rather than clipping the bottom (the QR
++  // code's tail and the dialog's own Cancel button ran off the screen).
++  if (vw_lower) {
++    vw_layout->SetFlexForView(vw_lower, 1);
++  }
++#endif
+   InvalidateLayout();
+ }
+ 
+@@ -289,7 +301,20 @@ AuthenticatorRequestSheetView::CreateContentsBelowIllustration() {
+   }
+ 
+   contents->AddChildView(std::move(content_error_and_hint_view));
++#if defined(VENETIUM_W10M)
++  // Windows 10 Mobile: let the whole lower half scroll when the clamped
++  // dialog cannot show it whole (see ReInitChildViews). No limit: the
++  // sheet's preferred height is itself, and only the phone clamps it.
++  // SetContents, not AddChildView: the scroll view's own children are its
++  // scrollbars and viewports, and an added view is never registered as the
++  // contents -- the viewport stays empty and the dialog collapses.
++  auto vw_scrolled = std::make_unique<views::ScrollView>();
++  vw_scrolled->ClipHeightTo(0, std::numeric_limits<int>::max());
++  vw_scrolled->SetContents(std::move(contents));
++  return vw_scrolled;
++#else
+   return contents;
++#endif
+ }
+ 
+ void AuthenticatorRequestSheetView::OnThemeChanged() {
