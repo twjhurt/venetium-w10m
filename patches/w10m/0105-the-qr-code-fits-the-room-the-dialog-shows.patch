@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vw <vw@localhost>
+Date: Wed, 9 Dec 2026 17:27:16 +0800
+Subject: [PATCH] the qr code fits the room the dialog shows
+
+---
+ .../authenticator_qr_centered_view.cc         | 23 ++++++++++++++++---
+ 1 file changed, 20 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc b/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
+index 5fd7f9d51304806510f650002923517c02ac15e6..43041b8e2b6bf7e49a0cdf2c10415fce9657c50a 100644
+--- a/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
++++ b/chrome/browser/ui/views/webauthn/authenticator_qr_centered_view.cc
+@@ -45,9 +45,22 @@ class VwAdaptiveQrImageView : public views::ImageView {
+ 
+   void OnPaint(gfx::Canvas* canvas) override {
+     vw_full_size_.SetToMax(GetImageSize());
+-    const int vw_allotted =
+-        parent() ? parent()->height() : height() + kQrCodeMargin;
+-    const int vw_usable = vw_allotted - kQrCodeMargin;
++    // The room the dialog actually shows. The sheet's scroll view allots this
++    // view its whole preferred height even when the clamped dialog (0096)
++    // displays only part of it -- and a QR code taller than the room is one
++    // no phone can ever see whole, scrolling or not. Walk up for the first
++    // ancestor that cannot show all it wants: that is the dialog's viewport,
++    // the true cap for the code. The preferred size stays pinned (280 DIP),
++    // so the deficit ancestor's numbers do not move as the code scales and
++    // the cap is stable -- nothing oscillates.
++    int vw_room = vw_full_size_.height() + kQrCodeMargin;
++    for (views::View* v = parent(); v; v = v->parent()) {
++      if (v->GetPreferredSize().height() > v->height()) {
++        vw_room = v->height();
++        break;
++      }
++    }
++    const int vw_usable = vw_room - kQrCodeMargin;
+     if (vw_usable > 0 && vw_usable < vw_full_size_.height()) {
+       const gfx::Size vw_scaled = gfx::ScaleToRoundedSize(
+           vw_full_size_,
+@@ -55,6 +68,10 @@ class VwAdaptiveQrImageView : public views::ImageView {
+       if (GetImageSize() != vw_scaled) {
+         SetImageSize(vw_scaled);
+       }
++    } else if (GetImageSize() != vw_full_size_) {
++      // The room came back (portrait, a taller screen): restore the born
++      // size. The old ratchet kept the code small forever.
++      SetImageSize(vw_full_size_);
+     }
+     views::ImageView::OnPaint(canvas);
+   }
