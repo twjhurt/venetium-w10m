@@ -22,7 +22,6 @@
 #include "venetium_w10m/browser/vw_frame_sink.h"
 #include "venetium_w10m/browser/vw_platform.h"
 #include "venetium_w10m/browser/vw_tab.h"
-#include "venetium_w10m/browser/vw_web_modal_dialogs.h"
 #include "venetium_w10m/common/vw_log.h"
 
 namespace venetium_w10m {
@@ -88,9 +87,6 @@ VwTab* VwBrowser::AdoptContents(std::unique_ptr<content::WebContents> contents,
 VwTab* VwBrowser::AddTab(std::unique_ptr<VwTab> owned, bool select) {
   VwTab* tab = owned.get();
   const int32_t id = tab->id();
-  // The dialogs some pages open through their WebContents (the page info's
-  // certificate viewer): the manager they need, over the root, centered.
-  InstallWebModalDialogs(tab->contents(), platform_->root());
   tabs_[id] = std::move(owned);
 
   aura::Window* view = tab->view();
