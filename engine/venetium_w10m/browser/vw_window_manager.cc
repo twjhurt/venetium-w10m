@@ -137,6 +137,16 @@ class VwWindowManager::Layout : public aura::LayoutManager,
     if (child->GetType() != aura::client::WINDOW_TYPE_NORMAL) {
       room.Inset(-kShadowRoom);
     }
+    // Nothing on the phone is taller or wider than the screen. A dialog's
+    // content can grow after its widget was placed (the passkey QR sheet's
+    // preferred height grew past the screen once the QR sheet replaced the
+    // picker), and a sized request that slips past Chromium's own clamps
+    // arrives here: AdjustToFit only moves the origin, never the size, so a
+    // too-tall dialog stayed too tall and ran off the bottom. Shrink it into
+    // the room first -- the dialog's views then lay out inside what the
+    // window really is (the sheet scrolls, the buttons stay pinned).
+    bounds.set_width(std::min(bounds.width(), room.width()));
+    bounds.set_height(std::min(bounds.height(), room.height()));
     bounds.AdjustToFit(room);
     return bounds;
   }
