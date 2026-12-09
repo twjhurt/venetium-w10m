@@ -1,0 +1,83 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vw <vw@localhost>
+Date: Wed, 9 Dec 2026 14:54:57 +0800
+Subject: [PATCH] no window grows past the screen -- the last bounds gate keeps
+ it in the room
+
+---
+ ui/aura/window.cc | 55 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 55 insertions(+)
+
+diff --git a/ui/aura/window.cc b/ui/aura/window.cc
+index af27302ea7058aaeecb9b26ba248a37623c61702..fac6057cb6c237be871126373f8c406c3668001e 100644
+--- a/ui/aura/window.cc
++++ b/ui/aura/window.cc
+@@ -123,6 +123,13 @@ enum BoundsCallbackIndex : int {
+   kBoundsHeight,
+ };
+ 
++#if defined(VENETIUM_W10M)
++// How far past the screen a popup's, a menu's or a bubble's own shadow may
++// reach, in DIP -- the same room the window manager gives them
++// (vw_window_manager.cc).
++constexpr int kVwShadowRoom = 48;
++#endif
++
+ }  // namespace
+ 
+ namespace aura {
+@@ -503,6 +510,54 @@ void Window::SetBounds(const gfx::Rect& new_bounds) {
+       final_bounds.set_height(std::max(min_size.height(),
+                                        final_bounds.height()));
+     }
++#if defined(VENETIUM_W10M)
++    // Windows 10 Mobile: a window whose parent has no aura layout manager
++    // (a constrained dialog's widget is a child of the browser window's own
++    // aura window, and the browser window's layout is Views', not aura's)
++    // gets its bounds from here, and nothing before this point necessarily
++    // kept them on the screen. The passkey QR dialog's preferred height (645
++    // DIP) fits the portrait screen and ran off the landscape bottom, taking
++    // the Cancel button with it. Nothing on the phone is taller or wider
++    // than the screen: keep the requested top-left corner where it is
++    // (inside the room) and grow the rect no further than the room's
++    // bottom-right edge -- the dialog's views then lay out inside the window
++    // it really is (the sheet scrolls, the buttons stay pinned). A popup, a
++    // menu or a bubble draws its own shadow and may poke past the screen
++    // edge like it may under the window manager, so its room widens by the
++    // same 48 DIP.
++    if (parent_) {
++      aura::Window* vw_root = GetRootWindow();
++      gfx::Vector2d vw_offset;
++      for (const aura::Window* vw_window = parent_;
++           vw_window && vw_window != vw_root;
++           vw_window = vw_window->parent()) {
++        vw_offset += vw_window->bounds().OffsetFromOrigin();
++      }
++      gfx::Rect vw_room(vw_root->bounds());
++      if (GetType() != aura::client::WINDOW_TYPE_NORMAL) {
++        vw_room.Inset(-kVwShadowRoom);
++      }
++      gfx::Rect vw_bounds = final_bounds;
++      vw_bounds.Offset(vw_offset);
++      if (!vw_room.Contains(vw_bounds)) {
++        if (vw_bounds.x() < vw_room.x()) {
++          vw_bounds.set_x(vw_room.x());
++        }
++        if (vw_bounds.y() < vw_room.y()) {
++          vw_bounds.set_y(vw_room.y());
++        }
++        vw_bounds.set_width(
++            std::min(vw_bounds.width(), vw_room.right() - vw_bounds.x()));
++        vw_bounds.set_height(
++            std::min(vw_bounds.height(), vw_room.bottom() - vw_bounds.y()));
++        vw_bounds.Offset(-vw_offset);
++        LOG(WARNING) << "vw: a window's bounds kept in the screen: "
++                     << new_bounds.ToString() << " -> "
++                     << vw_bounds.ToString();
++        final_bounds = vw_bounds;
++      }
++    }
++#endif
+     SetBoundsInternal(final_bounds);
+   }
+ }
