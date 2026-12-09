@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0098` and the shell's changes):
+(`patches/w10m/0095`–`0102` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -43,6 +43,16 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   file name (a name can lie; an address cannot). The answer is reported at
   once -- "Download started" / "Download cancelled" -- in the same voice as
   "Link copied". The texts follow the interface language (English/Chinese).
+- **Bubbles fit the screen in rotation**: the password bubbles ("Save
+  password?" and friends) are clamped to the work area like the dialogs; the
+  header's illustration shrinks to the room left (and hides when there is
+  none), and the room it gives up goes to the user name and password rows,
+  which always show in full and scroll when even that is not enough.
+- **The phone as a security key**: the package declares the `bluetooth`
+  device capability, so the engine's BLE scanner hears the advert of the
+  phone acting as a security key and a site's QR sign-in ("Use a phone or
+  tablet with a built-in security key") can reach this device (both ends
+  still need to reach Google's tunnel relay).
 - **The ad blocker's list ships in the package**: EasyList and EasyPrivacy's
   converted `filters.dat` now comes with the appx (before, it had to be
   built with `tools/build-filters.sh` separately), so blocking works out of
