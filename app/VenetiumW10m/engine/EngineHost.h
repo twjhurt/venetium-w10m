@@ -104,6 +104,9 @@ struct Events {
   // (a PNG file, or empty).
   std::function<void(std::wstring id, std::wstring name, std::wstring icon)>
       pinApp;
+  // An installed app was uninstalled: its tile (pinApp's id) comes off
+  // Start.
+  std::function<void(std::wstring id)> unpinApp;
   // How many downloads are going, when that changes.
   std::function<void(int32_t count)> downloadsActive;
   // What a page plays, for the phone's media controls: state 0 nothing,
@@ -190,6 +193,7 @@ class EngineHost {
   static void OnOpenPath(const char* path, int32_t folder);
   static void OnDownloadStarted(const char* name);
   static void OnPinApp(const char* app_id, const char* name, const char* icon);
+  static void OnUnpinApp(const char* app_id);
   static void OnDownloadsActive(int32_t count);
   static void OnMediaState(int32_t state, const char* title,
                            const char* artist, const char* album,

@@ -601,6 +601,7 @@ void MainPage::WireEngineEvents() {
                          std::wstring icon) {
     PinAppTile(id, name, icon);
   };
+  events.unpinApp = [this](std::wstring id) { UnpinAppTile(id); };
   events.downloadStarted = [this](std::wstring name) {
     // A phone's toolbar has no downloads button: this is how one is seen
     // to start.
@@ -1722,6 +1723,36 @@ void MainPage::PinAppTile(std::wstring id, std::wstring name,
       page->ShowNotice(name + L" could not be pinned to Start");
     }
   }(this, std::move(id), std::move(name), std::move(icon));
+}
+
+// The tile of an uninstalled app comes off Start (a phone has no use for
+// it), and so does the icon file the tile's logo was copied from. A phone
+// takes a tile off without asking (only making one asks).
+void MainPage::UnpinAppTile(std::wstring id) {
+  [](std::wstring id) -> winrt::fire_and_forget {
+    const std::wstring tile_id = L"app" + id;
+    try {
+      if (SecondaryTile::Exists(hstring(tile_id))) {
+        SecondaryTile tile{hstring(tile_id)};
+        const bool removed = co_await tile.RequestDeleteAsync();
+        Log::Write(removed ? L"apps: unpinned " + tile_id
+                           : L"apps: the tile of " + tile_id +
+                                 L" stayed on Start");
+      }
+    } catch (winrt::hresult_error const& e) {
+      Log::Write(L"apps: no tile off Start", std::wstring(e.message()));
+    }
+    // The icon file pinning copied into the app's own folder.
+    try {
+      auto tiles = co_await ApplicationData::Current()
+                       .LocalFolder()
+                       .GetFolderAsync(hstring(L"tiles"));
+      auto icon = co_await tiles.GetFileAsync(hstring(tile_id + L".png"));
+      co_await icon.DeleteAsync();
+    } catch (winrt::hresult_error const&) {
+      // No tile was ever pinned, or no icon was copied: nothing to clean.
+    }
+  }(std::move(id));
 }
 
 void MainPage::PickDownloadsFolder(

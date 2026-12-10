@@ -95,6 +95,7 @@ class MainPage {
   std::vector<DownloadConfirm> downloadConfirms_;
   bool downloadConfirmUp_ = false;
   void PinAppTile(std::wstring id, std::wstring name, std::wstring icon);
+  void UnpinAppTile(std::wstring id);
   // Asks for the folder downloads are to go to; |then| hears it (nullptr
   // when none was picked).
   void PickDownloadsFolder(

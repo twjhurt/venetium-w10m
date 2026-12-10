@@ -158,7 +158,8 @@ bool EngineHost::Load(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher
       &EngineHost::OnPermission,  &EngineHost::OnFileChooser,
       &EngineHost::OnClipboardSet, &EngineHost::OnShellCommand,
       &EngineHost::OnOpenPath,     &EngineHost::OnDownloadStarted,
-      &EngineHost::OnPinApp,      &EngineHost::OnDownloadsActive,
+      &EngineHost::OnPinApp,      &EngineHost::OnUnpinApp,
+      &EngineHost::OnDownloadsActive,
       &EngineHost::OnMediaState,  &EngineHost::OnDeviceAccess,
       &EngineHost::OnDownloadConfirm,
   };
@@ -303,6 +304,12 @@ void EngineHost::OnPinApp(const char* app_id, const char* name,
                           const char* icon) {
   Get().Post([id = Widen(app_id), name = Widen(name), icon = Widen(icon)]() {
     if (Get().events_.pinApp) Get().events_.pinApp(id, name, icon);
+  });
+}
+
+void EngineHost::OnUnpinApp(const char* app_id) {
+  Get().Post([id = Widen(app_id)]() {
+    if (Get().events_.unpinApp) Get().events_.unpinApp(id);
   });
 }
 

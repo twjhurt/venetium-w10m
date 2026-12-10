@@ -149,6 +149,16 @@ class AutoPinner : public web_app::WebAppInstallManagerObserver,
     PinInstalledApp(app_id, profile_);
   }
 
+  // The app is gone: its tile goes too.
+  void OnWebAppUninstalled(
+      const webapps::AppId& app_id,
+      webapps::WebappUninstallSource) override {
+    const venetium_w10m_events events = VwEngine::Get()->events();
+    if (events.unpin_app) {
+      events.unpin_app(app_id.c_str());
+    }
+  }
+
   // ProfileObserver:
   void OnProfileWillBeDestroyed(Profile* profile) override {
     web_app::WebAppProvider::GetForWebApps(profile_)
