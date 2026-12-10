@@ -11,6 +11,9 @@
 
 #include <string>
 
+#include "base/functional/callback_forward.h"
+#include "base/files/file_path.h"
+
 class Browser;
 class Profile;
 
@@ -28,6 +31,12 @@ void Watch(Profile* profile);
 // Opens the installed app |app_id| in its window, once the apps are known.
 // UI thread.
 void Launch(const std::string& app_id);
+
+// Opens the shell's file picker for a file to install (the extensions page's
+// "Load from file"), answering |done| on the UI thread with the picked file's
+// path, an empty one when the pick is canceled. UI thread.
+void PickExtensionFileForInstall(
+    base::OnceCallback<void(const base::FilePath&)> done);
 
 }  // namespace venetium_w10m::web_apps
 

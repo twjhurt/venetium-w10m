@@ -25,6 +25,7 @@
 #include "venetium_w10m/chrome/vw_media_controls.h"
 #include "venetium_w10m/chrome/vw_select_file_dialog.h"
 #include "venetium_w10m/chrome/vw_tab_grid.h"
+#include "chrome/browser/extensions/api/developer_private/developer_private_api.h"
 #include "venetium_w10m/chrome/vw_web_apps.h"
 #include "venetium_w10m/common/vw_log.h"
 
@@ -102,6 +103,9 @@ void VwChromeExtraParts::PreProfileInit() {
   AppMenuModel::SetW10mShellCommandHandler(&ShellCommand);
   AppMenuModel::SetW10mJitOn(VwEngine::Get()->config().jit);
   AppMenuModel::SetW10mPinAppHandler(&web_apps::PinToStart);
+  // The extensions page's "Load from file": the shell's picker for the file.
+  DeveloperPrivateAPI::SetW10mPickExtensionFileHandler(
+      base::BindRepeating(&web_apps::PickExtensionFileForInstall));
   w10m::g_toolbar_shown_observer = &ToolbarShown;
   // After Chrome's colour mixers (appended before this stage).
   amoled::Install();

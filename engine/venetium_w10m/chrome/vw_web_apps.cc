@@ -27,6 +27,7 @@
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/codec/png_codec.h"
+#include "venetium_w10m/browser/vw_browser.h"
 #include "venetium_w10m/browser/vw_engine.h"
 #include "venetium_w10m/common/vw_log.h"
 
@@ -186,6 +187,23 @@ void Launch(const std::string& app_id) {
   // At start the apps are known a little after the browser's window.
   provider->on_registry_ready().Post(
       FROM_HERE, base::BindOnce(&LaunchWhenReady, app_id));
+}
+
+void PickExtensionFileForInstall(
+    base::OnceCallback<void(const base::FilePath&)> done) {
+  VwBrowser* browser = VwEngine::Get()->browser();
+  if (!browser) {
+    std::move(done).Run(base::FilePath());
+    return;
+  }
+  browser->dialogs()->PickFiles(
+      false, base::BindOnce(
+                 [](base::OnceCallback<void(const base::FilePath&)> done,
+                    const std::vector<base::FilePath>& paths) {
+                   std::move(done).Run(
+                       paths.empty() ? base::FilePath() : paths.front());
+                 },
+                 std::move(done)));
 }
 
 }  // namespace venetium_w10m::web_apps
