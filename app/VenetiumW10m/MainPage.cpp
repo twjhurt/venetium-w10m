@@ -1704,7 +1704,9 @@ void MainPage::PinAppTile(std::wstring id, std::wstring name,
     bool pinned = false;
     try {
       if (SecondaryTile::Exists(hstring(tile_id))) {
-        page->ShowNotice(name + L" is on Start already");
+        // An app is pinned as it is installed; a second pin (a reinstall,
+        // the menu's command) leaves the tile as it is, quietly.
+        Log::Write(L"apps: " + name + L" is on Start already");
         co_return;
       }
       SecondaryTile tile(hstring(tile_id), hstring(name),

@@ -124,6 +124,8 @@ void VwChromeExtraParts::PostProfileInit(Profile* profile,
   if (is_initial_profile && profile) {
     VwDownloadExporter::Watch(profile->GetDownloadManager());
     amoled::Watch(profile);
+    // Every app installed from now on goes to Start on its own.
+    web_apps::Watch(profile);
   }
 }
 

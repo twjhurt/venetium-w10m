@@ -2,6 +2,7 @@
 
 #include "venetium_w10m/chrome/vw_web_apps.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -11,13 +12,17 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_icon_manager.h"
+#include "chrome/browser/web_applications/web_app_install_manager.h"
+#include "chrome/browser/web_applications/web_app_install_manager_observer.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -86,17 +91,15 @@ void LaunchWhenReady(std::string app_id) {
                                   base::DoNothing());
 }
 
-}  // namespace
-
-void PinToStart(Browser* browser) {
-  web_app::AppBrowserController* controller = browser->app_controller();
-  Profile* profile = browser->profile();
+// The installed app |app_id|: its icon written for the shell, then the
+// shell's pin_app event (the icon is the tile's, the name its text). UI
+// thread.
+void PinInstalledApp(const webapps::AppId& app_id, Profile* profile) {
   web_app::WebAppProvider* provider =
       web_app::WebAppProvider::GetForWebApps(profile);
-  if (!controller || !provider) {
+  if (!provider) {
     return;
   }
-  const webapps::AppId app_id = controller->app_id();
   const std::string name =
       provider->registrar_unsafe().GetAppShortName(app_id);
   const base::FilePath path = profile->GetPath()
@@ -105,6 +108,61 @@ void PinToStart(Browser* browser) {
   provider->icon_manager().ReadIconAndResize(
       app_id, web_app::IconPurpose::ANY, kTileIconSize,
       base::BindOnce(&IconRead, app_id, name, path));
+}
+
+}  // namespace
+
+void PinToStart(Browser* browser) {
+  web_app::AppBrowserController* controller = browser->app_controller();
+  if (!controller) {
+    return;
+  }
+  PinInstalledApp(controller->app_id(), browser->profile());
+}
+
+// Pins every app as it is installed: the tile the window's menu would make,
+// made as the install finishes, so a phone's apps are all on Start. Lives
+// with the profile: Watch pins it on, OnProfileWillBeDestroyed takes it off.
+class AutoPinner : public web_app::WebAppInstallManagerObserver,
+                   public ProfileObserver {
+ public:
+  static void Watch(Profile* profile) {
+    // The profile owns it (AddObserver); it takes itself off when the
+    // profile goes down.
+    profile->AddObserver(new AutoPinner(profile));
+  }
+
+  AutoPinner(const AutoPinner&) = delete;
+  AutoPinner& operator=(const AutoPinner&) = delete;
+
+ private:
+  explicit AutoPinner(Profile* profile) : profile_(profile) {
+    if (auto* provider = web_app::WebAppProvider::GetForWebApps(profile)) {
+      provider->install_manager().AddObserver(this);
+    }
+  }
+
+  ~AutoPinner() override = default;
+
+  // web_app::WebAppInstallManagerObserver:
+  void OnWebAppInstalled(const webapps::AppId& app_id) override {
+    PinInstalledApp(app_id, profile_);
+  }
+
+  // ProfileObserver:
+  void OnProfileWillBeDestroyed(Profile* profile) override {
+    web_app::WebAppProvider::GetForWebApps(profile_)
+        ->install_manager()
+        .RemoveObserver(this);
+    profile_->RemoveObserver(this);
+    delete this;
+  }
+
+  raw_ptr<Profile> profile_;
+};
+
+void Watch(Profile* profile) {
+  AutoPinner::Watch(profile);
 }
 
 void Launch(const std::string& app_id) {
