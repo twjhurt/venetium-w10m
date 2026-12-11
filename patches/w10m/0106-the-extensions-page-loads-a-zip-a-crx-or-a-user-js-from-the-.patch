@@ -1473,11 +1473,10 @@ index 0000000000000000000000000000000000000000..0f402f9701023ebc679db544404a6f82
 +#if defined(VENETIUM_W10M)
 +  // A phone has no drag and drop: the file to install comes from the shell's
 +  // file picker. The answer arrives after this returns, never inside it.
-+  DeveloperPrivateAPI* api = DeveloperPrivateAPI::Get(browser_context());
-+  AddRef();  // Balanced in OnW10mPicked.
-+  api->PickExtensionFileFromShell(
++  DeveloperPrivateAPI::Get(browser_context())->PickExtensionFileFromShell(
 +      base::BindOnce(&DeveloperPrivateInstallDroppedFileFunction::OnW10mPicked,
 +                     base::Unretained(this), web_contents->GetWeakPtr()));
++  AddRef();  // Balanced in OnW10mPicked.
 +  return RespondLater();
 +#endif  // VENETIUM_W10M
 +

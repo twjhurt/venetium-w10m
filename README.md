@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0105` and the shell's changes):
+(`patches/w10m/0095`–`0106` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -68,6 +68,15 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   chain has not reached a root yet is left alone -- which is what lets the
   certificate viewer (`chrome://certificate-viewer`, *View certificate* in
   site info) open instead of quitting the app.
+- **An app pins itself at install**: the moment a web app finishes
+  installing, its tile (the app's icon and name) is on Start -- no menu
+  needed. When the app is uninstalled, its tile is quietly removed from
+  Start (and the pinned icon file is cleaned up too).
+- **The extensions page loads from a file**: a *Load from file
+  (.zip/.crx/.user.js)* button on `chrome://extensions` opens the phone's
+  file picker; the picked .zip is unpacked into the unpacked extensions,
+  and a .crx or .user.js goes through the installer -- the same three kinds
+  of file a drop on the page takes (a phone has no drag and drop).
 
 ## What it does
 

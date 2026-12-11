@@ -199,7 +199,7 @@ void PickExtensionFileForInstall(
   browser->dialogs()->PickFiles(
       false, base::BindOnce(
                  [](base::OnceCallback<void(const base::FilePath&)> done,
-                    const std::vector<base::FilePath>& paths) {
+                    std::vector<base::FilePath> paths) {
                    std::move(done).Run(
                        paths.empty() ? base::FilePath() : paths.front());
                  },

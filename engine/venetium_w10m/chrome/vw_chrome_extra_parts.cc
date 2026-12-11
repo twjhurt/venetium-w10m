@@ -104,7 +104,7 @@ void VwChromeExtraParts::PreProfileInit() {
   AppMenuModel::SetW10mJitOn(VwEngine::Get()->config().jit);
   AppMenuModel::SetW10mPinAppHandler(&web_apps::PinToStart);
   // The extensions page's "Load from file": the shell's picker for the file.
-  DeveloperPrivateAPI::SetW10mPickExtensionFileHandler(
+  extensions::DeveloperPrivateAPI::SetW10mPickExtensionFileHandler(
       base::BindRepeating(&web_apps::PickExtensionFileForInstall));
   w10m::g_toolbar_shown_observer = &ToolbarShown;
   // After Chrome's colour mixers (appended before this stage).

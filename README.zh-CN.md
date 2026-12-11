@@ -9,7 +9,7 @@ English documentation: [README.md](README.md)
 
 ## 本分支的功能修改（twjhurt）
 
-在原移植版（作者 Ilya Vysotsky）基础上，本分支新增以下功能与修复（对应补丁 `patches/w10m/0095`–`0105` 与 shell 侧改动）：
+在原移植版（作者 Ilya Vysotsky）基础上，本分支新增以下功能与修复（对应补丁 `patches/w10m/0095`–`0106` 与 shell 侧改动）：
 
 - **中文界面语言**：Chrome 语言包新增 zh-CN；"Windows 10 Mobile" 菜单等 shell 界面标签跟随 `chrome://settings` 中选择的语言显示中文或英文（读取浏览器进程解析的应用语言，而非系统 UI 语言，因此在 Chrome 里手动切换语言即时生效）。
 - **中文输入法（IME）**：页面输入框改为 `CoreTextEditContext`（微软自定义编辑控件的标准方式）。中文（以及日文、韩文等）候选词可以正常组词、翻页、选字上屏；此前输入框是隐形的 XAML TextBox，每敲一键都会强制结束组词并直接上屏。
@@ -20,6 +20,8 @@ English documentation: [README.md](README.md)
 - **内置去广告规则随包发布**：EasyList 与 EasyPrivacy 的转换产物 `filters.dat` 已随安装包附带（此前需自行用 `tools/build-filters.sh` 生成），装上即全局生效；"屏蔽此站点上的广告"开关也随之真正可用。
 - **通行密钥二维码弹窗适配屏幕**：WebAuthn 扫码登录（"使用内置安全键的手机或平板"）的弹窗内容超出屏幕时可滚动；二维码本身按弹窗实际可视空间等比缩小（不超过弹窗可视高度），横屏下也能完整显示、正常扫码。
 - **任何窗口都不超出屏幕**：aura 的 `Window::SetBounds` 作为最后一道闸，把每个窗口的边界收敛进根窗口区域，兜住之前钳制层够不到的对话框。父链尚未挂到根窗口的窗口直接放行——这正是站点信息里"查看证书"（`chrome://certificate-viewer`）能正常打开而不再闪退的原因。
+- **应用安装即自动钉到"开始"**：Web 应用安装完成的瞬间，它的磁贴（应用图标与应用名）自动出现在"开始"屏幕——无需手动固定菜单。卸载应用时，它的磁贴同步从"开始"移除（钉贴用的图标缓存文件一并清理）。
+- **扩展页面从文件加载**：`chrome://extensions` 新增 *Load from file (.zip/.crx/.user.js)* 按钮，按下弹出手机的文件选择器；选中的 .zip 解压进未打包扩展目录，.crx 与 .user.js 走安装器——与往页面上拖放文件同样的三类文件（手机上没有拖放）。
 - **构建辅助脚本兼容性**：midl 对等价 tlb 的差异降级为警告；icacls 的 GBK 输出按容错解码；Rust std 的 rlib 查找在工具链与源码树位于不同盘符时不再报错；ATL 头文件目录缺失时只要 include 存在即可用（Chromium 自抛异常，不需要 atls 库）。方便在本机环境完整复现构建。
 
 ## 功能一览
