@@ -1,0 +1,57 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 14:25:11 +0800
+Subject: [PATCH] no anchored bubble goes past the screen -- the clamp moves
+ the bubble, the arrow keeps pointing
+
+---
+ ui/views/bubble/bubble_frame_view.cc | 36 ++++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/ui/views/bubble/bubble_frame_view.cc b/ui/views/bubble/bubble_frame_view.cc
+index 487edac11e0f001c610e714cba3a6899ede573d8..d202c2706497a9f512ba36ff4f0844723fd13dc6 100644
+--- a/ui/views/bubble/bubble_frame_view.cc
++++ b/ui/views/bubble/bubble_frame_view.cc
+@@ -1056,6 +1056,42 @@ gfx::Rect BubbleFrameView::GetUpdatedWindowBounds(
+     }
+   }
+ 
++#if defined(VENETIUM_W10M)
++  // The adjustments above move the arrow, never the bubble: a TOP_RIGHT
++  // bubble wider than the room left of its anchor -- the extensions menu on
++  // a portrait phone -- still ends up past the left edge of the screen. On
++  // the phone the work area is the ground truth, so slide the window back
++  // in; the arrow offset carries the bubble with it while the arrow itself
++  // keeps pointing at the anchor. The window rect carries the shadow
++  // margins around the visible frame (the border's insets), so the clamp
++  // targets the visible frame and lets the shadow spill as on the desktop.
++  if (display::Screen* vw_screen = display::Screen::Get()) {
++    const gfx::Rect vw_room = vw_screen->GetPrimaryDisplay().work_area();
++    if (!vw_room.IsEmpty() &&
++        BubbleBorder::has_arrow(bubble_border_->arrow())) {
++      const gfx::Rect vw_window =
++          bubble_border_->GetBounds(anchor_rect, size);
++      gfx::Rect vw_frame = vw_window;
++      vw_frame.Inset(bubble_border_->GetInsets());
++      if (!vw_frame.IsEmpty()) {
++        gfx::Rect vw_fitted = vw_frame;
++        vw_fitted.AdjustToFit(vw_room);
++        const int vw_dx = vw_fitted.x() - vw_frame.x();
++        const int vw_dy = vw_fitted.y() - vw_frame.y();
++        if (vw_dx || vw_dy) {
++          if (BubbleBorder::is_arrow_on_horizontal(bubble_border_->arrow())) {
++            bubble_border_->set_arrow_offset(bubble_border_->arrow_offset() -
++                                             vw_dx);
++          } else {
++            bubble_border_->set_arrow_offset(bubble_border_->arrow_offset() -
++                                             vw_dy);
++          }
++        }
++      }
++    }
++  }
++#endif  // VENETIUM_W10M
++
+   // Check to see if any of the positioning values have changed.
+   if (bubble_border_->arrow() != old_arrow ||
+       bubble_border_->arrow_offset() != old_offset) {

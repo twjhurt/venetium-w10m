@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 18:13:26 +0800
+Subject: [PATCH] the chip re-judges once the layout has settled, and its
+ arithmetic no longer cares what it is showing
+
+---
+ .../ui/views/location_bar/location_bar_view.cc |  7 +++++++
+ .../views/location_bar/location_icon_view.cc   | 18 +++++++++++++-----
+ .../ui/views/location_bar/location_icon_view.h |  8 ++++++++
+ 3 files changed, 28 insertions(+), 5 deletions(-)
+
+diff --git a/chrome/browser/ui/views/location_bar/location_bar_view.cc b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+index cb898a761b6d7e6130c01d328b1d46034789c7a3..1619f21fbd802ef844636b7b164e764e4131d5f6 100644
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -1162,6 +1162,13 @@ void LocationBarView::Layout(PassKey) {
+     position_view(omnibox_additional_text_view_, omnibox_additional_text_width);
+   }
+ 
++#if defined(VENETIUM_W10M)
++  // The chip's judgment reads widths from the last completed layout, and
++  // mid-transition updates (leaving edit mode, say) run before this layout,
++  // so a wrong call can latch until the next update. Re-judge now that this
++  // pass has settled every width.
++  location_icon_view_->RefreshW10mChipText();
++#endif
+   LayoutSuperclass<View>(this);
+ }
+ 
+diff --git a/chrome/browser/ui/views/location_bar/location_icon_view.cc b/chrome/browser/ui/views/location_bar/location_icon_view.cc
+index bbdace5a0565de931551cd6f58bbc69dee59cd52..54970451b7185bd0c3e129b3c857d2b915871851 100644
+--- a/chrome/browser/ui/views/location_bar/location_icon_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_icon_view.cc
+@@ -264,10 +264,12 @@ std::u16string LocationIconView::GetText() const {
+   // Windows 10 Mobile: the chip is a button, not the address. When the chip
+   // with its full text would leave the address less room than the address's
+   // own minimum width (ten characters -- OmniboxViewViews), keep only the
+-  // bare icon. The room is measured from widths that do not depend on the
+-  // chip's current state -- the image's width and the candidate label's --
+-  // so showing and hiding cannot feed each other; a small slack keeps an
+-  // exact boundary from flapping.
++  // bare icon. The omnibox's width and this view's own width come from the
++  // same layout pass, so whatever the chip is showing their sum is the row
++  // minus the other decorations -- subtracting the full chip's width gives
++  // the room the address would have with the full text on, whatever the
++  // chip's current state, so showing and hiding cannot feed each other. A
++  // small slack keeps an exact boundary from flapping.
+   const auto* vw_bar = static_cast<const LocationBarView*>(parent());
+   if (!vw_text.empty() && vw_bar && vw_bar->omnibox_view()) {
+     views::Label vw_label(vw_text, {font_list()});
+@@ -280,7 +282,7 @@ std::u16string LocationIconView::GetText() const {
+                              vw_label_width +
+                              expanded_label_additional_insets_.size();
+     const int vw_room =
+-        vw_bar->omnibox_view()->width() + vw_bare_chip - vw_full_chip;
++        vw_bar->omnibox_view()->width() + width() - vw_full_chip;
+     const int vw_min = vw_bar->omnibox_view()->GetMinimumSize().width();
+     if (vw_room < vw_min) {
+       w10m_chip_text_collapsed_ = true;
+@@ -299,6 +301,12 @@ std::u16string LocationIconView::GetText() const {
+ #endif
+ }
+ 
++#if defined(VENETIUM_W10M)
++void LocationIconView::RefreshW10mChipText() {
++  UpdateTextVisibility(/*suppress_animations=*/true);
++}
++#endif
++
+ bool LocationIconView::GetAnimateTextVisibilityChange() const {
+   return location_bar::ShouldAnimateSecurityChipTextChange(
+       delegate_->IsEditingOrEmpty(), last_update_security_level_,
+diff --git a/chrome/browser/ui/views/location_bar/location_icon_view.h b/chrome/browser/ui/views/location_bar/location_icon_view.h
+index 502599d690e8e6e9ebf6ae71700ef4767f434cea..215129e9d925f6491e9b3e6333f8f53bd860a3e5 100644
+--- a/chrome/browser/ui/views/location_bar/location_icon_view.h
++++ b/chrome/browser/ui/views/location_bar/location_icon_view.h
+@@ -120,6 +120,14 @@ class LocationIconView : public IconLabelBubbleView {
+   // - the current page has a special scheme (chrome://, extension, file://).
+   bool GetShowText() const;
+ 
++#if defined(VENETIUM_W10M)
++  // Re-runs the chip-text judgment with the widths of the layout that has
++  // just settled. Mid-transition updates (leaving edit mode, say) run before
++  // that layout, so a wrong call can latch; the location bar's Layout invokes
++  // this to correct it at once.
++  void RefreshW10mChipText();
++#endif
++
+   // For animating the page info icon when the bubble opens and closes.
+   void MaybeAnimateIcon(bool open);
+ 

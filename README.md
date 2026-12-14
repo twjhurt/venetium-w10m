@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0106` and the shell's changes):
+(`patches/w10m/0095`–`0109` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -77,6 +77,20 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   file picker; the picked .zip is unpacked into the unpacked extensions,
   and a .crx or .user.js goes through the installer -- the same three kinds
   of file a drop on the page takes (a phone has no drag and drop).
+- **No anchored bubble goes past the screen**: bubbles anchored to toolbar
+  buttons (the extensions menu, the bookmarks bubble and their kind) are
+  clamped into the work area after sizing -- previously only their width
+  was capped, so a bubble wider than the anchor's left room (the extensions
+  menu in portrait) slid off the left edge and its title was cut. The
+  shift rides the arrow offset, so the arrow keeps pointing at its anchor.
+- **The address chip steps aside**: on `chrome://` pages the address bar's
+  icon grows a chip bearing the product name ("Venetium"). When that chip
+  with its full text would squeeze the address below its own minimum (ten
+  characters), its text folds back into the bare icon and the URL stays
+  readable; the judgment re-runs once each layout has settled, so entering
+  and leaving the address bar does not flip it. An address with no default
+  search engine also gains a placeholder ("Search Venetium or type a URL")
+  instead of sitting empty.
 
 ## What it does
 
