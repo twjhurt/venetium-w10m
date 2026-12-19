@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0109` and the shell's changes):
+(`patches/w10m/0095`–`0110` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -91,6 +91,13 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   and leaving the address bar does not flip it. An address with no default
   search engine also gains a placeholder ("Search Venetium or type a URL")
   instead of sitting empty.
+- **Touch handles stay above the suggestions**: the blue teardrop handles
+  of the omnibox text no longer have their round half covered by the
+  suggestions row. The handles and the suggestions popup are sibling popup
+  windows whose order came from creation -- the popup is recreated when an
+  IME composition commits, later than the handles -- so whenever the popup
+  is freshly shown, the windows marked as floating (the handles, and
+  menus) are stacked above it.
 
 ## What it does
 

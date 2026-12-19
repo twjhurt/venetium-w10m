@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Sat, 19 Dec 2026 23:49:10 +0800
+Subject: [PATCH] Windows 10 Mobile: touch handles above the omnibox
+ suggestions
+
+The blue teardrop handles of the omnibox text are popup windows of
+their own under the same parent as the suggestions popup, and sibling
+popups keep their relative order from creation. The handles are created
+when touch editing starts; when the suggestions popup is recreated
+later (say, when an IME composition commits), it is created after the
+handles and covers the round half of a teardrop that dips below the
+omnibox row.
+
+Windows marked as floating (the touch selection handles, and menus)
+belong above the suggestions, so stack them above the popup whenever
+it is freshly shown.
+---
+ .../views/omnibox/omnibox_popup_view_views.cc | 30 +++++++++++++++++++
+ 1 file changed, 30 insertions(+)
+
+diff --git a/chrome/browser/ui/views/omnibox/omnibox_popup_view_views.cc b/chrome/browser/ui/views/omnibox/omnibox_popup_view_views.cc
+index 973f59db0d0d68b5c87aee4d675ab8856eb50497..25489697ee01849c94dac745cd71f4e3d9dc19a1 100644
+--- a/chrome/browser/ui/views/omnibox/omnibox_popup_view_views.cc
++++ b/chrome/browser/ui/views/omnibox/omnibox_popup_view_views.cc
+@@ -9,6 +9,7 @@
+ #include <optional>
+ #include <string_view>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/auto_reset.h"
+ #include "base/containers/span.h"
+@@ -38,7 +39,10 @@
+ #include "components/omnibox/common/omnibox_metrics_utils.h"
+ #include "components/viz/common/frame_timing_details.h"
+ #include "ui/accessibility/ax_node_data.h"
++#include "ui/aura/client/aura_constants.h"
++#include "ui/aura/window.h"
+ #include "ui/base/metadata/metadata_impl_macros.h"
++#include "ui/base/ui_base_types.h"
+ #include "ui/compositor/closure_animation_observer.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/compositor/scoped_layer_animation_settings.h"
+@@ -466,6 +470,32 @@ void OmniboxPopupViewViews::UpdatePopupAppearance() {
+   if (!was_open) {
+     widget_->ShowAnimated();
+ 
++#if defined(VENETIUM_W10M)
++    // On a phone, the touch selection handles of the omnibox text (the blue
++    // teardrops) are popup windows of their own under the same parent as this
++    // popup, and sibling popups keep their relative order from creation. The
++    // handles are created when touch editing starts; when this popup is
++    // recreated later (say, when an IME composition commits), it is created
++    // after the handles and covers the round half of a teardrop that dips
++    // below the omnibox row. Windows marked as floating (the handles, and
++    // menus) belong above the suggestions, so stack them above this popup
++    // whenever it is freshly shown. See the sibling stacking in
++    // touch_selection_controller_impl.cc's CreateHandleWidget().
++    if (aura::Window* popup_window = widget_->GetNativeWindow()) {
++      if (aura::Window* parent = popup_window->parent()) {
++        std::vector<aura::Window*> siblings(parent->children().begin(),
++                                            parent->children().end());
++        for (aura::Window* sibling : siblings) {
++          if (sibling != popup_window &&
++              sibling->GetProperty(aura::client::kZOrderingKey) !=
++                  ui::ZOrderLevel::kNormal) {
++            parent->StackChildAbove(sibling, popup_window);
++          }
++        }
++      }
++    }
++#endif  // defined(VENETIUM_W10M)
++
+     // Popup is now expanded and first item will be selected.
+     UpdateAccessibleStates();
+     UpdateAccessibleControlIds();
