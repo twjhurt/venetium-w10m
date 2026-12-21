@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "venetium_w10m/browser/vw_browser.h"
+#include "venetium_w10m/browser/vw_browser_client.h"
 #include "venetium_w10m/browser/vw_browser_main_parts.h"
 #include "venetium_w10m/browser/vw_engine.h"
 #include "venetium_w10m/browser/vw_frame_sink.h"
@@ -165,6 +166,13 @@ VW_EXPORT int32_t venetium_w10m_presenting(void) {
 
 VW_EXPORT uint64_t venetium_w10m_presented_frames(void) {
   return venetium_w10m::PanelHost::Get()->presented_frames();
+}
+
+VW_EXPORT const char* venetium_w10m_locale(void) {
+  // The browser's own answer, what the menu's labels branch on. Read once,
+  // after the browser has started (the shell asks when showing a dialog).
+  static const std::string locale = venetium_w10m::ApplicationLocale();
+  return locale.c_str();
 }
 
 VW_EXPORT void venetium_w10m_set_keyboard_inset(int32_t pixels) {

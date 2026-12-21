@@ -4,6 +4,7 @@
 #include "MainPage.h"
 
 #include <algorithm>
+#include <cstring>
 #include <thread>
 
 #include "client/CrashLog.h"
@@ -1943,8 +1944,16 @@ void MainPage::ShowEngineSwitches() {
 
 void MainPage::ShowAbout() {
   [](MainPage* self) -> winrt::fire_and_forget {
+    // The dialog's language follows the browser's, as the menu's labels
+    // do: the locale the engine resolves, exposed to the shell. Chinese
+    // when it is one, English otherwise.
+    auto pick = [](std::wstring const& zh, std::wstring const& en) {
+      const char* loc = Api().locale ? Api().locale() : "en-US";
+      return std::strncmp(loc, "zh", 2) == 0 ? zh : en;
+    };
     ContentDialog dialog;
-    dialog.Title(box_value(L"Venetium for Windows 10 Mobile"));
+    dialog.Title(box_value(hstring(pick(L"关于 Venetium",
+                                        L"Venetium for Windows 10 Mobile"))));
 
     StackPanel panel;
     auto line = [&panel](std::wstring const& text, double size, bool dim) {
@@ -1989,43 +1998,71 @@ void MainPage::ShowAbout() {
                std::to_wstring(v.Minor) + L"." + std::to_wstring(v.Build);
     } catch (winrt::hresult_error const&) {
     }
-    line(L"Venetium is Chromium \u2014 the engine of Chrome \u2014 running on "
-         L"Windows 10 Mobile.",
+    line(pick(L"Venetium —— Chrome 的引擎 Chromium，运行于 Windows 10 Mobile。",
+              L"Venetium is Chromium — the engine of Chrome — running on "
+              L"Windows 10 Mobile."),
          15, false);
-    line(L"Port version: " + version, 15, false);
-    line(L"The first three numbers are the engine's (" + engine +
-             L"), the last is the build number.",
+    line(pick(L"移植版版本：", L"Port version: ") + version, 15, false);
+    line(pick(L"前三段为引擎版本（" + engine + L"），末段为构建号。",
+              L"The first three numbers are the engine's (" + engine +
+                  L"), the last is the build number."),
          12, true);
-    link(L"Make this the default browser", L"ms-settings:defaultapps");
+    link(pick(L"设为默认浏览器", L"Make this the default browser"),
+         L"ms-settings:defaultapps");
 
-    line(L"Ported to Windows 10 Mobile by Computershik", 15, false);
-    line(L"Porting, building and debugging on the device.", 12, true);
-    link(L"Profile on 4pda",
+    line(pick(L"后续维护与改进：twjhurt",
+              L"Maintained and improved by twjhurt"),
+         15, false);
+    line(pick(L"面向中文环境与移动端体验的修复与增强"
+              L"（扩展支持、地址栏、光标手柄等）。",
+              L"Fixes and enhancements for Chinese locales and the mobile "
+              L"experience (extensions, the address bar, the touch handles)."),
+         12, true);
+    link(pick(L"本分支源码 on GitHub", L"This fork's source on GitHub"),
+         L"https://github.com/twjhurt/venetium-w10m");
+
+    line(pick(L"由 Computershik 移植到 Windows 10 Mobile",
+              L"Ported to Windows 10 Mobile by Computershik"),
+         15, false);
+    line(pick(L"设备端移植、编译与调试。",
+              L"Porting, building and debugging on the device."),
+         12, true);
+    link(pick(L"4pda 主页", L"Profile on 4pda"),
          L"https://4pda.to/forum/index.php?showuser=4458524");
-    link(L"Telegram channel @cmplog", L"https://t.me/cmplog");
-    link(L"Donate (within the CIS for now)",
+    link(pick(L"Telegram 频道 @cmplog", L"Telegram channel @cmplog"),
+         L"https://t.me/cmplog");
+    link(pick(L"捐赠（暂限独联体地区）", L"Donate (within the CIS for now)"),
          L"https://pay.cloudtips.ru/p/83821e32");
-    line(L"Outside the CIS and would like to help? Send a message to the "
-         L"Telegram channel.",
+    line(pick(L"独联体以外想支持？请在 Telegram 频道留言。",
+              L"Outside the CIS and would like to help? Send a message to "
+              L"the Telegram channel."),
          12, true);
 
-    line(L"Based on Venetium by hamed7ir", 15, false);
-    line(L"Venetium is Chromium 150 for Windows 10 on 32-bit ARM (Surface RT, "
-         L"Surface 2): the whole ARM32 port of the engine is hamed7ir's "
-         L"work, and this Windows 10 Mobile port is built on it, at "
-         L"hamed7ir's request.",
+    line(pick(L"基于 hamed7ir 的 Venetium 构建",
+              L"Based on Venetium by hamed7ir"),
+         15, false);
+    line(pick(L"Venetium 是面向 Windows 10 32 位 ARM（Surface RT、Surface 2）"
+              L"的 Chromium 150，整套 ARM32 引擎移植出自 hamed7ir 之手；"
+              L"本移植版经其同意在其基础上构建。",
+              L"Venetium is Chromium 150 for Windows 10 on 32-bit ARM "
+              L"(Surface RT, Surface 2): the whole ARM32 port of the engine "
+              L"is hamed7ir's work, and this Windows 10 Mobile port is built "
+              L"on it, at hamed7ir's request."),
          12, true);
     link(L"Venetium on GitHub", L"https://github.com/hamed7ir/venetium");
-    line(L"Venetium is built on Supermium by win32ss; Chromium is the work "
-         L"of The Chromium Authors. The Windows 10 Mobile approach comes "
-         L"from gecko-w10m.",
+    line(pick(L"Venetium 基于 win32ss 的 Supermium；Chromium 出自 "
+              L"The Chromium Authors；Windows 10 Mobile 的实现思路来自 "
+              L"gecko-w10m。",
+              L"Venetium is built on Supermium by win32ss; Chromium is the "
+              L"work of The Chromium Authors. The Windows 10 Mobile approach "
+              L"comes from gecko-w10m."),
          12, true);
 
     ScrollViewer scroller;
     scroller.MaxHeight(440);
     scroller.Content(panel);
     dialog.Content(scroller);
-    dialog.PrimaryButtonText(L"Close");
+    dialog.PrimaryButtonText(pick(L"关闭", L"Close"));
     try {
       co_await dialog.ShowAsync();
     } catch (winrt::hresult_error const&) {

@@ -136,6 +136,7 @@ bool EngineHost::Load(winrt::Windows::UI::Core::CoreDispatcher const& dispatcher
   VW_RESOLVE(set_panel);
   VW_RESOLVE(presenting);
   VW_RESOLVE(presented_frames);
+  VW_RESOLVE(locale);
 #undef VW_RESOLVE
   Resolve(module_, "venetium_w10m_interface", api_.ui_owner, missing);
   if (!api_.run || !api_.frame_copy) {

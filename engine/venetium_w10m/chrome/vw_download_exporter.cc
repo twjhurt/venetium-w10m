@@ -62,15 +62,22 @@ void VwDownloadExporter::OnDownloadCreated(content::DownloadManager* manager,
         std::string(item->GetURL().host()).c_str(),
         item->GetMimeType().c_str());
   // The user decides first -- except when the user has already decided:
-  // "save as" (the page's save menu, the context menu's save link or image)
-  // names a place and says go in one act, and asking again would be the
-  // browser doubting its own user. Everything else -- a tapped link, a
-  // page's script, a redirect -- waits, paused, for the answer.
+  // "save as" (the page's save menu, the context menu's save link) names a
+  // place and says go in one act, and asking again would be the browser
+  // doubting its own user. The context menu's save link and its save image
+  // arrive through two different doors -- the link is tagged CONTEXT_MENU
+  // where the menu runs, the image (and the page's download fallback) goes
+  // through SaveFrameWithHeaders, which tags WEB_CONTENTS_API -- but in this
+  // build nothing a page can do reaches either door: only the menu, Ctrl+S
+  // and the PDF viewer call them. Everything else -- a tapped link, a page's
+  // script, a redirect -- arrives FROM_RENDERER or by navigation, and waits,
+  // paused, for the answer.
   const int32_t id = static_cast<int32_t>(item->GetId());
   const venetium_w10m_events events = VwEngine::Get()->events();
+  const download::DownloadSource source = item->GetDownloadSource();
   const bool save_as = item->IsSavePackageDownload() ||
-                       item->GetDownloadSource() ==
-                           download::DownloadSource::CONTEXT_MENU;
+                       source == download::DownloadSource::CONTEXT_MENU ||
+                       source == download::DownloadSource::WEB_CONTENTS_API;
   if (events.download_confirm && !save_as) {
     item->Pause();
     confirming_[id] = item;

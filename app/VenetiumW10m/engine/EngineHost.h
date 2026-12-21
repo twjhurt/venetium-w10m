@@ -68,6 +68,7 @@ struct Api {
   decltype(&venetium_w10m_presented_frames) presented_frames = nullptr;
   // venetium_w10m_interface ("interface" is a macro in the Windows headers).
   decltype(&venetium_w10m_interface) ui_owner = nullptr;
+  decltype(&venetium_w10m_locale) locale = nullptr;
 };
 
 // What the page wants to hear about. Every handler runs on the XAML thread.

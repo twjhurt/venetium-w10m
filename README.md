@@ -98,6 +98,17 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   IME composition commits, later than the handles -- so whenever the popup
   is freshly shown, the windows marked as floating (the handles, and
   menus) are stacked above it.
+- **The About dialog speaks your language**: "About this port" now follows
+  the browser's language (Chinese or English -- the same source the menu's
+  labels use), and gains a section crediting this fork's maintainer
+  (twjhurt) with a link to the source; the original author's and the
+  upstream credits stay as they were.
+- **"Save image as…" saves without asking**: the "Download this file?"
+  confirmation no longer appears for the context menu's save-image and the
+  page-save fallback -- they arrive tagged as user-initiated saves, like
+  "save link as" already was, and go straight to the phone's save picker.
+  A download a page starts by itself (a tapped link, a script, a redirect)
+  still asks first.
 
 ## What it does
 

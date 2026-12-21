@@ -195,6 +195,10 @@ VW_EXPORT void venetium_w10m_set_desktop_mode(int32_t desktop);
 VW_EXPORT int32_t venetium_w10m_interface(const char* switches,
                                           const wchar_t* profile_dir);
 
+// The application locale the browser resolves -- what the menu's labels
+// branch on ("zh…" Chinese, otherwise English). UTF-8, e.g. "zh-CN".
+VW_EXPORT const char* venetium_w10m_locale(void);
+
 // ---- Events (engine -> shell) ----------------------------------------------
 typedef struct {
   // A tab's state changed. Every field is current; the shell compares.
