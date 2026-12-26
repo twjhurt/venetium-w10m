@@ -15,7 +15,7 @@ interface laid out as Chrome for Android's. Brought to the phone the way
 ## Changes in this fork (twjhurt)
 
 On top of the original port (by Ilya Vysotsky), this fork adds
-(`patches/w10m/0095`–`0110` and the shell's changes):
+(`patches/w10m/0095`–`0111` and the shell's changes):
 
 - **Chinese interface language**: the chrome paks build zh-CN; the phone's
   menu labels follow the display language chosen in `chrome://settings`
@@ -109,6 +109,10 @@ On top of the original port (by Ilya Vysotsky), this fork adds
   "save link as" already was, and go straight to the phone's save picker.
   A download a page starts by itself (a tapped link, a script, a redirect)
   still asks first.
+- **"Copy logs" says where it goes**: the Chinese label for "Copy logs to
+  Pictures" read as copying the logs onto pictures; it now names the
+  folder -- 将日志复制到"图片"文件夹 -- and the notice about where the
+  logs went follows the browser's language, as the menu's labels do.
 
 ## What it does
 

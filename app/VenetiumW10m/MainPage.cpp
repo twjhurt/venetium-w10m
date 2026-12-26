@@ -57,6 +57,13 @@ SolidColorBrush Brush(Color c) { return SolidColorBrush(c); }
 
 const engine::Api& Api() { return EngineHost::Get().api(); }
 
+// The notices speak the browser's language, as the menu's labels do: the
+// locale the engine resolves, Chinese when it is one, English otherwise.
+std::wstring NoticeText(std::wstring const& zh, std::wstring const& en) {
+  const char* loc = Api().locale ? Api().locale() : "en-US";
+  return std::strncmp(loc, "zh", 2) == 0 ? zh : en;
+}
+
 // One request for the camera's or the microphone's consent: the
 // MediaCapture whose start raises the system's prompt, and that start. They
 // are kept for as long as the app runs: let go while the prompt was up, the
@@ -482,7 +489,8 @@ void MainPage::BuildMenu() {
   item(L"About", [this]() { ShowAbout(); });
   item(L"Copy logs to Pictures", [this]() {
     std::thread([]() { Log::Mirror(); }).detach();
-    ShowNotice(L"Logs go to Pictures\\Venetium logs");
+    ShowNotice(NoticeText(L"日志将复制到“图片\\Venetium logs”文件夹",
+                          L"Logs go to Pictures\\Venetium logs"));
   });
   menuButton_.Flyout(menu_);
 }
@@ -641,7 +649,8 @@ void MainPage::WireEngineEvents() {
         break;
       case 4:
         std::thread([]() { Log::Mirror(); }).detach();
-        ShowNotice(L"Logs go to Pictures\\Venetium logs");
+        ShowNotice(NoticeText(L"日志将复制到“图片\\Venetium logs”文件夹",
+                              L"Logs go to Pictures\\Venetium logs"));
         break;
       case 5:
       case 6:

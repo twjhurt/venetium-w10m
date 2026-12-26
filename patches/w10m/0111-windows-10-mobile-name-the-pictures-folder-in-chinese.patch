@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: twjhurt <twjhurt@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 17:45:45 +0800
+Subject: [PATCH] Windows 10 Mobile: name the Pictures folder in Chinese
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The Chinese label for the shell's copy-logs command read as copying
+the logs onto pictures. The destination is the system's Pictures
+library -- the folder bears no marker of a place in Chinese -- so name
+it: "将日志复制到“图片”文件夹".
+---
+ chrome/browser/ui/toolbar/app_menu_model.cc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/toolbar/app_menu_model.cc b/chrome/browser/ui/toolbar/app_menu_model.cc
+index 200b14fede278d870007a62ce5b6ab39ea311fed..8c7a22f8f5f06396ef30ad481f30e9b677cb014b 100644
+--- a/chrome/browser/ui/toolbar/app_menu_model.cc
++++ b/chrome/browser/ui/toolbar/app_menu_model.cc
+@@ -1449,7 +1449,7 @@ void AppMenuModel::BuildPhoneMenu() {
+   shell->AddItem(kW10mShellCommandFirst, W10mUi(u"About this port", u"关于此移植版"));
+   shell->AddItem(kW10mShellCommandFirst + 1, W10mUi(u"Log", u"日志"));
+   shell->AddItem(kW10mShellCommandFirst + 2, W10mUi(u"Engine switches (restart)", u"引擎开关（重启）"));
+-  shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到图片"));
++  shell->AddItem(kW10mShellCommandFirst + 3, W10mUi(u"Copy logs to Pictures", u"将日志复制到“图片”文件夹"));
+   shell->AddCheckItem(kW10mJitCommand, W10mUi(u"JavaScript JIT (restart)", u"JavaScript JIT（重启）"));
+   shell->AddCheckItem(kW10mDesktopByDefaultCommand, W10mUi(u"Desktop site by default", u"默认电脑版网站"));
+   shell->AddCheckItem(kW10mAmoledCommand, W10mUi(u"Black theme (AMOLED)", u"黑色主题（AMOLED）"));
